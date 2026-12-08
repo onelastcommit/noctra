@@ -153,7 +153,7 @@ func describeAgentFailure(b agent.Backend, output string, runErr error) agentFai
 }
 
 func (p *Pipeline) holdForLogin(ctx context.Context, issue source.Ticket, detail string) {
-	p.skipPermanently(issue.Identifier)
+	p.skipPermanently(issue)
 	p.ticketBackToTrigger(ctx, issue, fmt.Sprintf(
 		"🔑 **Noctra: Agent login needed**\n\n```\n%s\n```\n\nThis didn't use up a retry. Log in on the host, then requeue the ticket (`/requeue %s` in Telegram, or Retry on the dashboard).",
 		detail, issue.Identifier))
