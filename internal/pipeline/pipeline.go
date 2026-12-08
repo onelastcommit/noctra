@@ -76,6 +76,7 @@ type Pipeline struct {
 	failedAttempts    map[string]int
 	approvedPlans     map[string]string
 	skipped           map[string]struct{}
+	repoSkips         map[string]string
 	inProgress        map[string]struct{}
 	totalDispatches   int
 	dispatchWindow    time.Time
@@ -449,6 +450,9 @@ func (p *Pipeline) pollOnce(ctx context.Context, wg *sync.WaitGroup) {
 				"attempts", p.failedAttempts[issue.Identifier])
 			continue
 		}
+		if p.releaseRepoSkipLocked(issue) {
+			slog.Info("retrying (repo routing changed since it was skipped)", "id", issue.Identifier)
+		}
 		if _, skip := p.skipped[issue.Identifier]; skip {
 			p.mu.Unlock()
 			slog.Debug("skipping (non-transient failure)", "id", issue.Identifier)
@@ -597,6 +601,7 @@ func (p *Pipeline) ClearSkipped(identifier string) error {
 		return fmt.Errorf("%s is not in the skipped set", identifier)
 	}
 	delete(p.skipped, identifier)
+	delete(p.repoSkips, identifier)
 	p.mu.Unlock()
 	p.publishDashboardChange()
 	return nil
@@ -608,6 +613,7 @@ func (p *Pipeline) resetRetries(id string) {
 	_, skipped := p.skipped[id]
 	delete(p.failedAttempts, id)
 	delete(p.skipped, id)
+	delete(p.repoSkips, id)
 	p.mu.Unlock()
 	if attempted || skipped {
 		p.publishDashboardChange()
