@@ -38,7 +38,7 @@ Each of these has caused a real incident; a plausible-looking patch breaks them 
 The target repo is chosen per ticket; there is no repo registry.
 
 1. **Linear project directive** — a `Repo: <owner/name | git URL>` line (optionally `Branch: <name>`) in the project's `content`, falling back to `description` (`linear.Project.RepoDirective`). `repo.ResolveDirect` clones it on demand into `~/.noctra-repos/<slug>` (lock-guarded via `mkdir(2)`). `owner/name` expands to GitHub HTTPS; full `https://`/`git@` URLs are used verbatim. With no `Branch:`, the default branch comes from `origin/HEAD` (fallback `MAIN_BRANCH`).
-2. **`REPO_PATH`** — single-repo fallback (`repo.Resolve`); otherwise the ticket is skipped with a Linear comment. The skip remembers the ticket's project and directive (`Pipeline.repoSkips`); once either changes, the next poll dispatches it again without a restart.
+2. **`REPO_PATH`** — single-repo fallback (`repo.Resolve`); otherwise the ticket is skipped with a Linear comment. Every skip stores a fingerprint of the ticket (`ticketFingerprint`: title, description, project, `Repo:`/`Branch:`), and the next poll that sees it changed dispatches the ticket again, so editing a ticket is enough to retry it.
 
 Auto-iterate resolves the same way from the PR URL (`prRepoOwnerRepo` → `ResolveDirect`). The set of known repos is whatever has been cloned: `repo.Resolver.AllRepoPaths` scans `ReposBase` (plus `REPO_PATH`), and `AllRepoRemotes` feeds the PR watcher, re-read on every scan.
 

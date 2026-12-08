@@ -188,9 +188,9 @@ func (p *Pipeline) processPlanOnly(ctx context.Context, issue source.Ticket) {
 		logger.Error("repo resolution failed (plan)", "err", err)
 		var nte *repo.NonTransientError
 		if errors.As(err, &nte) {
-			p.skipForMissingRepo(issue)
+			p.skipPermanently(issue)
 			if cerr := p.ticketComment(ctx, issue,
-				fmt.Sprintf("❌ **Noctra: No repo for this ticket**\n\n%s\n\nPut the ticket in a project whose description has a `Repo: owner/name` line (optionally a `Branch:` line). Noctra tries again by itself once the ticket's project or repo directive changes.",
+				fmt.Sprintf("❌ **Noctra: No repo for this ticket**\n\n%s\n\nPut the ticket in a project whose description has a `Repo: owner/name` line (optionally a `Branch:` line). Noctra tries again by itself once the ticket is edited.",
 					err.Error())); cerr != nil {
 				slog.Warn("ticket comment failed", "issue_id", issue.ID, "err", cerr)
 			}

@@ -260,7 +260,7 @@ func TestHandleRequeue_StateMode(t *testing.T) {
 		linear:         client,
 		states:         linear.StateIDs{Trigger: "state-trigger-id"},
 		failedAttempts: map[string]int{"ENG-42": 3},
-		skipped:        map[string]struct{}{"ENG-42": {}},
+		skipped:        map[string]string{"ENG-42": ""},
 	}
 
 	reply := p.handleRequeue(context.Background(), "ENG-42 use Auth0 instead of Cognito")

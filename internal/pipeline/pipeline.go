@@ -75,8 +75,7 @@ type Pipeline struct {
 	killed            map[string]struct{}
 	failedAttempts    map[string]int
 	approvedPlans     map[string]string
-	skipped           map[string]struct{}
-	repoSkips         map[string]string
+	skipped           map[string]string
 	inProgress        map[string]struct{}
 	totalDispatches   int
 	dispatchWindow    time.Time
@@ -126,7 +125,7 @@ func New(cfg *config.Config) *Pipeline {
 		sweepNow:       make(chan sweep.PlanOptions, 1),
 		killed:         map[string]struct{}{},
 		failedAttempts: map[string]int{},
-		skipped:        map[string]struct{}{},
+		skipped:        map[string]string{},
 		inProgress:     map[string]struct{}{},
 		sessionStart:   time.Now(),
 		store:          store,
@@ -450,8 +449,8 @@ func (p *Pipeline) pollOnce(ctx context.Context, wg *sync.WaitGroup) {
 				"attempts", p.failedAttempts[issue.Identifier])
 			continue
 		}
-		if p.releaseRepoSkipLocked(issue) {
-			slog.Info("retrying (repo routing changed since it was skipped)", "id", issue.Identifier)
+		if p.releaseSkipIfEditedLocked(issue) {
+			slog.Info("retrying (ticket edited since it was skipped)", "id", issue.Identifier)
 		}
 		if _, skip := p.skipped[issue.Identifier]; skip {
 			p.mu.Unlock()
@@ -601,7 +600,6 @@ func (p *Pipeline) ClearSkipped(identifier string) error {
 		return fmt.Errorf("%s is not in the skipped set", identifier)
 	}
 	delete(p.skipped, identifier)
-	delete(p.repoSkips, identifier)
 	p.mu.Unlock()
 	p.publishDashboardChange()
 	return nil
@@ -613,18 +611,17 @@ func (p *Pipeline) resetRetries(id string) {
 	_, skipped := p.skipped[id]
 	delete(p.failedAttempts, id)
 	delete(p.skipped, id)
-	delete(p.repoSkips, id)
 	p.mu.Unlock()
 	if attempted || skipped {
 		p.publishDashboardChange()
 	}
 }
 
-func (p *Pipeline) skipPermanently(id string) {
+func (p *Pipeline) skipPermanently(ticket source.Ticket) {
 	p.mu.Lock()
 	changed := false
-	if _, ok := p.skipped[id]; !ok {
-		p.skipped[id] = struct{}{}
+	if _, ok := p.skipped[ticket.Identifier]; !ok {
+		p.skipped[ticket.Identifier] = ticketFingerprint(ticket)
 		changed = true
 		if p.totalDispatches > 0 {
 			p.totalDispatches--
