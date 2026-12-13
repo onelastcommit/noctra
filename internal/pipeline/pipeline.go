@@ -792,6 +792,9 @@ func (p *Pipeline) banner() {
 	}
 
 	tokenCeiling := "off"
+	if p.sweeper != nil {
+		tokenCeiling = fmt.Sprintf("off (sweeps: %d tokens/run)", config.DefaultSweepMaxTokens)
+	}
 	if p.cfg.AgentMaxTokens > 0 {
 		tokenCeiling = fmt.Sprintf("%d tokens/run", p.cfg.AgentMaxTokens)
 	}
