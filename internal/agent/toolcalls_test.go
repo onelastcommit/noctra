@@ -83,7 +83,7 @@ func TestClaudeRun_LogsToolCallsAboveTheResponse(t *testing.T) {
 func feedAll(p streamParser, sample string) []string {
 	var tools []string
 	for _, l := range strings.Split(strings.TrimSpace(sample), "\n") {
-		if tl := p.feed([]byte(l)); tl != "" {
+		if tl := p.feed([]byte(l), newUsageMeter(0, nil)); tl != "" {
 			tools = append(tools, tl)
 		}
 	}

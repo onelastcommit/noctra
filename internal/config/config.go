@@ -92,7 +92,7 @@ const (
 	DefaultSweepInterval  = 24 * time.Hour
 	DefaultSweepMaxTasks  = 5
 	DefaultSweepTimeout   = 20 * time.Minute
-	DefaultSweepMaxTokens = 2_000_000
+	DefaultSweepMaxTokens = 500_000
 
 	DefaultJiraInProgressStatus = "In Progress"
 	DefaultJiraInReviewStatus   = "In Review"

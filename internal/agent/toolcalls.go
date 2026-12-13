@@ -73,7 +73,7 @@ func withoutToolLines(output string) string {
 }
 
 type streamParser interface {
-	feed(line []byte) (toolLine string)
+	feed(line []byte, meter *usageMeter) (toolLine string)
 	response() string
 	diagnostics() string
 }
@@ -91,6 +91,7 @@ func (s *syncWriter) Write(p []byte) (int, error) {
 
 type parsingWriter struct {
 	parser  streamParser
+	meter   *usageMeter
 	log     io.Writer
 	pending []byte
 }
@@ -120,7 +121,7 @@ func (w *parsingWriter) handle(line []byte) {
 	if len(line) == 0 {
 		return
 	}
-	if tl := w.parser.feed(line); tl != "" {
+	if tl := w.parser.feed(line, w.meter); tl != "" {
 		fmt.Fprintln(w.log, tl)
 	}
 }

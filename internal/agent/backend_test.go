@@ -105,13 +105,6 @@ func TestClaudeStreamArgs_UsesStreamJSONWithVerbose(t *testing.T) {
 	}
 }
 
-func TestClaudeUsageTotal_SumsAllTokenBuckets(t *testing.T) {
-	u := claudeUsage{InputTokens: 10, OutputTokens: 20, CacheCreationInputTokens: 5, CacheReadInputTokens: 100}
-	if got, want := u.total(), int64(135); got != want {
-		t.Errorf("claudeUsage.total() = %d, want %d", got, want)
-	}
-}
-
 func TestTailWorthy_KeepsFailureSignalsDropsConversation(t *testing.T) {
 	cases := []struct {
 		name string
@@ -178,6 +171,9 @@ func TestCodexArgs_UsesExecAndPositionalPrompt(t *testing.T) {
 	args := codexArgs(RunOptions{Prompt: "do the thing"})
 	if len(args) == 0 || args[0] != "exec" {
 		t.Errorf("codexArgs should start with exec subcommand: %v", args)
+	}
+	if !slices.Contains(args, "--json") {
+		t.Errorf("codexArgs must ask for JSON events, the only output that reports cached tokens: %v", args)
 	}
 	if !slices.Contains(args, "--dangerously-bypass-approvals-and-sandbox") {
 		t.Errorf("codexArgs missing approval/sandbox bypass: %v", args)

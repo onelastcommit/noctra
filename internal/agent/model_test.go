@@ -101,15 +101,82 @@ func TestRunStream_ModelSurvivesAbort(t *testing.T) {
 	}
 }
 
-func TestCodexModel_ReadsTheSessionHeader(t *testing.T) {
-	out := "Reading additional input from stdin...\nOpenAI Codex v0.137.0\n--------\nworkdir: /w\nmodel: gpt-5.5\nprovider: openai\n--------\nuser\nthe ticket mentions model: something-else in prose\n"
-	if got := codexModel(out); got != "gpt-5.5" {
+func TestCodexModel_PrefersTheRequestedModel(t *testing.T) {
+	t.Setenv("CODEX_HOME", t.TempDir())
+	if got := codexModel(RunOptions{Model: "gpt-5.6-luna"}); got != "gpt-5.6-luna" {
 		t.Fatalf("got %q", got)
 	}
-	if got := RunnerLabel("OpenAI Codex", codexModel(out)); got != "OpenAI Codex (GPT-5.5)" {
+	if got := RunnerLabel("OpenAI Codex", codexModel(RunOptions{Model: "gpt-5.5"})); got != "OpenAI Codex (GPT-5.5)" {
 		t.Fatalf("label %q", got)
 	}
-	if codexModel("no header here") != "" {
-		t.Fatal("missing header must give no model")
+}
+
+func TestCodexModel_FallsBackToTheConfiguredModel(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("CODEX_HOME", home)
+	config := "model = \"gpt-5.6-terra\"\nmodel_reasoning_effort = \"medium\"\n\n[profiles.fast]\nmodel = \"gpt-reserve\"\n"
+	if err := os.WriteFile(filepath.Join(home, "config.toml"), []byte(config), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := codexModel(RunOptions{}); got != "gpt-5.6-terra" {
+		t.Fatalf("got %q, want the top-level model, not a profile's", got)
+	}
+	if got := codexModel(RunOptions{NoTools: true}); got != "" {
+		t.Fatalf("a no-tools run ignores the user config, so its model is unknown: got %q", got)
+	}
+}
+
+func TestCodexConfigModel_IgnoresSectionsAndMissingKeys(t *testing.T) {
+	if got := codexConfigModel("[profiles.x]\nmodel = \"gpt-reserve\"\n"); got != "" {
+		t.Fatalf("got %q", got)
+	}
+	if got := codexConfigModel(""); got != "" {
+		t.Fatalf("got %q", got)
+	}
+}
+
+func TestRunStream_CountsAMessageSplitAcrossEventsOnce(t *testing.T) {
+	opts := fakeClaude(t, `{"type":"assistant","message":{"id":"msg_1","model":"claude-opus-5-5","content":[{"type":"thinking"}],"usage":{"input_tokens":2,"output_tokens":8,"cache_creation_input_tokens":400}}}
+{"type":"assistant","message":{"id":"msg_1","model":"claude-opus-5-5","content":[{"type":"tool_use","name":"Read","input":{}}],"usage":{"input_tokens":2,"output_tokens":8,"cache_creation_input_tokens":400}}}
+{"type":"assistant","message":{"id":"msg_2","model":"claude-opus-5-5","content":[{"type":"text"}],"usage":{"input_tokens":2,"output_tokens":5,"cache_creation_input_tokens":100}}}
+`)
+	opts.MaxTokens = 600
+	usage, err := claudeBackend{}.Run(context.Background(), opts)
+	if err != nil {
+		t.Fatalf("a run of 517 tokens hit a 600 ceiling: %v", err)
+	}
+	if usage.TotalTokens != 517 {
+		t.Fatalf("TotalTokens = %d, want 517", usage.TotalTokens)
+	}
+}
+
+func TestRunStream_CacheReadsCostButDoNotCountTowardTheCeiling(t *testing.T) {
+	opts := fakeClaude(t, `{"type":"assistant","message":{"id":"msg_1","model":"claude-opus-5-5","usage":{"input_tokens":10,"output_tokens":10,"cache_read_input_tokens":5000000}}}
+`)
+	opts.MaxTokens = 1000
+	usage, err := claudeBackend{}.Run(context.Background(), opts)
+	if err != nil {
+		t.Fatalf("cache reads tripped the ceiling: %v", err)
+	}
+	if usage.TotalTokens != 20 {
+		t.Fatalf("TotalTokens = %d, want 20", usage.TotalTokens)
+	}
+	if usage.CostUSD < 1 {
+		t.Fatalf("CostUSD = %v, want the 5M cache reads priced in", usage.CostUSD)
+	}
+}
+
+func TestRunStream_ResultTotalLeavesOutCacheReads(t *testing.T) {
+	opts := fakeClaude(t, `{"type":"result","result":"ok","total_cost_usd":0.5,"usage":{"input_tokens":8,"output_tokens":748,"cache_creation_input_tokens":50369,"cache_read_input_tokens":149225}}
+`)
+	usage, err := claudeBackend{}.Run(context.Background(), opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if usage.InputTokens != 50377 || usage.OutputTokens != 748 || usage.TotalTokens != 51125 {
+		t.Fatalf("usage = %+v, want input 50377, output 748, total 51125", usage)
+	}
+	if usage.CostUSD != 0.5 {
+		t.Fatalf("CostUSD = %v, want the CLI's own 0.5", usage.CostUSD)
 	}
 }

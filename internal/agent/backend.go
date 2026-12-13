@@ -1,7 +1,6 @@
 package agent
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -10,7 +9,6 @@ import (
 	"os"
 	"os/exec"
 	"strings"
-	"sync"
 
 	"github.com/onelastcommit/noctra/internal/ghauth"
 	"github.com/onelastcommit/noctra/internal/plugins"
@@ -60,68 +58,51 @@ func New(name string) (Backend, error) {
 	}
 }
 
-func runCLI(ctx context.Context, bin string, args, env []string, opts RunOptions, parser streamParser) (string, error) {
+func runCLI(ctx context.Context, bin string, args, env []string, opts RunOptions, parser streamParser) (Usage, error) {
+	runCtx, cancel := context.WithCancel(ctx)
 	if opts.Timeout > 0 {
-		var cancel context.CancelFunc
-		ctx, cancel = context.WithTimeout(ctx, opts.Timeout)
-		defer cancel()
+		runCtx, cancel = context.WithTimeout(ctx, opts.Timeout)
 	}
+	defer cancel()
 
 	logF, err := openRunLog(ctx, opts)
 	if err != nil {
-		return "", err
+		return Usage{}, err
 	}
 	defer logF.Close()
 	logW := &syncWriter{w: logF}
 
-	var (
-		combined lockedBuffer
-		stdout   bytes.Buffer
-		parsing  *parsingWriter
-	)
-	cmd := exec.CommandContext(ctx, bin, args...)
+	meter := newUsageMeter(opts.MaxTokens, cancel)
+	parsing := &parsingWriter{parser: parser, meter: meter, log: logW}
+	cmd := exec.CommandContext(runCtx, bin, args...)
 	cmd.Dir = opts.Workdir
-	cmd.Stdout = io.MultiWriter(&stdout, &combined)
-	if parser != nil {
-		parsing = &parsingWriter{parser: parser, log: logW}
-		cmd.Stdout = io.MultiWriter(parsing, &combined)
-	}
-	cmd.Stderr = io.MultiWriter(logW, &combined)
+	cmd.Stdout = parsing
+	cmd.Stderr = logW
 	if env := childEnv(env, opts); env != nil {
 		cmd.Env = env
 	}
 
 	err = cmd.Run()
-	if parsing != nil {
-		parsing.flush()
-		writeRunTrailer(logF, parser.diagnostics(), parser.response())
-	} else {
-		writeRunTrailer(logF, "", stdout.String())
+	parsing.flush()
+	writeRunTrailer(logF, joinNonEmpty(parser.diagnostics(), meter.capNote()), parser.response())
+	usage := meter.usage()
+	switch {
+	case meter.tripped:
+		return usage, meter.capErr()
+	case err != nil && runCtx.Err() == context.DeadlineExceeded:
+		return usage, fmt.Errorf("%w: %w", ErrTimedOut, err)
 	}
-	if err != nil {
-		if ctx.Err() == context.DeadlineExceeded {
-			return combined.String(), fmt.Errorf("%w: %w", ErrTimedOut, err)
+	return usage, err
+}
+
+func joinNonEmpty(parts ...string) string {
+	kept := make([]string, 0, len(parts))
+	for _, p := range parts {
+		if strings.TrimSpace(p) != "" {
+			kept = append(kept, strings.TrimSpace(p))
 		}
-		return combined.String(), err
 	}
-	return combined.String(), nil
-}
-
-type lockedBuffer struct {
-	mu  sync.Mutex
-	buf bytes.Buffer
-}
-
-func (b *lockedBuffer) Write(p []byte) (int, error) {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	return b.buf.Write(p)
-}
-
-func (b *lockedBuffer) String() string {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	return b.buf.String()
+	return strings.Join(kept, "\n\n")
 }
 
 func openRunLog(ctx context.Context, opts RunOptions) (*os.File, error) {

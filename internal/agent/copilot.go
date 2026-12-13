@@ -21,8 +21,8 @@ func (copilotBackend) CoAuthor() string {
 
 func (b copilotBackend) Run(ctx context.Context, opts RunOptions) (Usage, error) {
 	defer stageSkills(opts)()
-	out, err := runCLI(ctx, b.CLI(), copilotArgs(opts), copilotEnv(ctx), opts, &copilotParser{})
-	return ParseUsage(out), err
+	usage, err := runCLI(ctx, b.CLI(), copilotArgs(opts), copilotEnv(ctx), opts, &copilotParser{})
+	return usage, err
 }
 
 func copilotEnv(ctx context.Context) []string {
@@ -68,10 +68,16 @@ type copilotEvent struct {
 	Type     string `json:"type"`
 	ExitCode *int   `json:"exitCode"`
 	Data     struct {
-		ToolName  string          `json:"toolName"`
-		Arguments json.RawMessage `json:"arguments"`
-		Content   string          `json:"content"`
-		Phase     string          `json:"phase"`
+		ToolName         string          `json:"toolName"`
+		Arguments        json.RawMessage `json:"arguments"`
+		Content          string          `json:"content"`
+		Phase            string          `json:"phase"`
+		Model            string          `json:"model"`
+		APICallID        string          `json:"apiCallId"`
+		InputTokens      int64           `json:"inputTokens"`
+		OutputTokens     int64           `json:"outputTokens"`
+		CacheReadTokens  int64           `json:"cacheReadTokens"`
+		CacheWriteTokens int64           `json:"cacheWriteTokens"`
 	} `json:"data"`
 }
 
@@ -80,13 +86,21 @@ type copilotParser struct {
 	diag        streamTail
 }
 
-func (p *copilotParser) feed(line []byte) string {
+func (p *copilotParser) feed(line []byte, meter *usageMeter) string {
 	var ev copilotEvent
 	if json.Unmarshal(line, &ev) != nil {
 		p.diag.add(line)
 		return ""
 	}
 	switch {
+	case ev.Type == "assistant.usage":
+		d := ev.Data
+		meter.call(d.APICallID, d.Model, tokenCount{
+			Input:      max(d.InputTokens-d.CacheReadTokens-d.CacheWriteTokens, 0),
+			CacheWrite: d.CacheWriteTokens,
+			CacheRead:  d.CacheReadTokens,
+			Output:     d.OutputTokens,
+		})
 	case ev.Type == "tool.execution_start":
 		return toolCallLine(ev.Data.ToolName, ev.Data.Arguments)
 	case ev.Type == "assistant.message" && ev.Data.Content != "":

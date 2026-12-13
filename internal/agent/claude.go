@@ -1,15 +1,13 @@
 package agent
 
 import (
-	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
-	"fmt"
 	"os"
-	"os/exec"
 	"regexp"
 	"slices"
+	"strings"
 )
 
 type claudeBackend struct{}
@@ -25,7 +23,8 @@ func (b claudeBackend) Run(ctx context.Context, opts RunOptions) (Usage, error) 
 		env = append(os.Environ(), "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1")
 	}
 
-	return b.runStream(ctx, opts, env)
+	usage, err := runCLI(ctx, b.CLI(), claudeStreamArgs(opts), env, opts, &claudeParser{})
+	return usage, err
 }
 
 func claudeStreamArgs(opts RunOptions) []string {
@@ -64,6 +63,7 @@ type claudeStreamEvent struct {
 		Status string `json:"status"`
 	} `json:"rate_limit_info"`
 	Message struct {
+		ID      string      `json:"id"`
 		Model   string      `json:"model"`
 		Usage   claudeUsage `json:"usage"`
 		Content []struct {
@@ -81,25 +81,12 @@ type claudeUsage struct {
 	CacheReadInputTokens     int64 `json:"cache_read_input_tokens"`
 }
 
-func (u claudeUsage) total() int64 {
-	return u.InputTokens + u.OutputTokens + u.CacheCreationInputTokens + u.CacheReadInputTokens
-}
-
-func (u *claudeUsage) add(other claudeUsage) {
-	u.InputTokens += other.InputTokens
-	u.OutputTokens += other.OutputTokens
-	u.CacheCreationInputTokens += other.CacheCreationInputTokens
-	u.CacheReadInputTokens += other.CacheReadInputTokens
-}
-
-func (u claudeUsage) toUsage(model string) Usage {
-	billedInput := u.InputTokens + u.CacheCreationInputTokens + u.CacheReadInputTokens
-	return Usage{
-		InputTokens:  billedInput,
-		OutputTokens: u.OutputTokens,
-		TotalTokens:  u.total(),
-		CostUSD: PricesForModel(model).Estimate(
-			u.InputTokens, u.OutputTokens, u.CacheCreationInputTokens, u.CacheReadInputTokens),
+func (u claudeUsage) count() tokenCount {
+	return tokenCount{
+		Input:      u.InputTokens,
+		CacheWrite: u.CacheCreationInputTokens,
+		CacheRead:  u.CacheReadInputTokens,
+		Output:     u.OutputTokens,
 	}
 }
 
@@ -153,120 +140,44 @@ func tailWorthy(ev claudeStreamEvent) bool {
 	return true
 }
 
-func (b claudeBackend) runStream(ctx context.Context, opts RunOptions, env []string) (Usage, error) {
-	runCtx, cancel := context.WithCancel(ctx)
-	if opts.Timeout > 0 {
-		runCtx, cancel = context.WithTimeout(ctx, opts.Timeout)
-	}
-	defer cancel()
+type claudeParser struct {
+	result string
+	tail   streamTail
+}
 
-	cmd := exec.CommandContext(runCtx, b.CLI(), claudeStreamArgs(opts)...)
-	cmd.Dir = opts.Workdir
-	if env := childEnv(env, opts); env != nil {
-		cmd.Env = env
+func (p *claudeParser) feed(line []byte, meter *usageMeter) string {
+	var ev claudeStreamEvent
+	if json.Unmarshal(line, &ev) != nil {
+		p.tail.add(line)
+		return ""
 	}
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-	pipe, err := cmd.StdoutPipe()
-	if err != nil {
-		return Usage{}, fmt.Errorf("stdout pipe: %w", err)
+	if tailWorthy(ev) {
+		p.tail.add(line)
 	}
-	logF, err := openRunLog(ctx, opts)
-	if err != nil {
-		return Usage{}, err
-	}
-	defer logF.Close()
-	if err := cmd.Start(); err != nil {
-		return Usage{}, fmt.Errorf("start claude: %w", err)
-	}
-
-	var (
-		final     Usage
-		result    string
-		cumUsage  claudeUsage
-		cumTokens int64
-		model     string
-		seen      = map[string]modelShare{}
-		aborted   bool
-		tail      streamTail
-	)
-	reader := bufio.NewReader(pipe)
-	for {
-		line, rerr := reader.ReadBytes('\n')
-		if trimmed := bytes.TrimSpace(line); len(trimmed) > 0 {
-			var ev claudeStreamEvent
-			if json.Unmarshal(trimmed, &ev) != nil {
-				tail.add(trimmed)
-			} else {
-				switch ev.Type {
-				case "assistant":
-					for _, c := range ev.Message.Content {
-						if c.Type == "tool_use" {
-							fmt.Fprintln(logF, toolCallLine(c.Name, c.Input))
-						}
-					}
-					if ev.Message.Model != "" {
-						model = ev.Message.Model
-						share := seen[model]
-						share.OutputTokens += ev.Message.Usage.OutputTokens
-						seen[model] = share
-					}
-					cumUsage.add(ev.Message.Usage)
-					cumTokens = cumUsage.total()
-					if !aborted && opts.MaxTokens > 0 && cumTokens >= opts.MaxTokens {
-						aborted = true
-						cancel()
-					}
-				case "result":
-					in := ev.Usage.InputTokens + ev.Usage.CacheCreationInputTokens + ev.Usage.CacheReadInputTokens
-					final = Usage{
-						InputTokens:  in,
-						OutputTokens: ev.Usage.OutputTokens,
-						TotalTokens:  in + ev.Usage.OutputTokens,
-						CostUSD:      ev.TotalCostUSD,
-						Model:        primaryModel(ev.ModelUsage),
-					}
-					result = ev.Result
-				}
-				if tailWorthy(ev) {
-					tail.add(trimmed)
-				}
+	switch ev.Type {
+	case "assistant":
+		meter.call(ev.Message.ID, ev.Message.Model, ev.Message.Usage.count())
+		var tools []string
+		for _, c := range ev.Message.Content {
+			if c.Type == "tool_use" {
+				tools = append(tools, toolCallLine(c.Name, c.Input))
 			}
 		}
-		if rerr != nil {
-			break
-		}
+		return strings.Join(tools, "\n")
+	case "result":
+		meter.final(ev.Usage.count(), ev.TotalCostUSD, primaryModel(ev.ModelUsage))
+		p.result = ev.Result
 	}
-	waitErr := cmd.Wait()
+	return ""
+}
 
-	var diagnostics string
-	if tail.size > 0 {
-		diagnostics += "[noctra] non-result stream events:\n" + tail.String() + "\n\n"
-	}
-	if aborted {
-		diagnostics += fmt.Sprintf("[noctra] run aborted: per-run token ceiling %d reached (cumulative ~%d)\n\n", opts.MaxTokens, cumTokens)
-	}
-	writeRunTrailer(logF, diagnostics+stderr.String(), result)
+func (p *claudeParser) response() string { return p.result }
 
-	if final.TotalTokens == 0 && cumTokens > 0 {
-		final = cumUsage.toUsage(model)
-	} else if final.CostUSD == 0 && cumTokens > 0 {
-		final.CostUSD = cumUsage.toUsage(model).CostUSD
+func (p *claudeParser) diagnostics() string {
+	if p.tail.size == 0 {
+		return ""
 	}
-	if final.Model == "" {
-		final.Model = primaryModel(seen)
-	}
-
-	if aborted {
-		return final, fmt.Errorf("%w: cumulative ~%d tokens (ceiling %d)", ErrTokenCapExceeded, cumTokens, opts.MaxTokens)
-	}
-	if waitErr != nil {
-		if runCtx.Err() == context.DeadlineExceeded {
-			return final, fmt.Errorf("%w: %w", ErrTimedOut, waitErr)
-		}
-		return final, waitErr
-	}
-	return final, nil
+	return "[noctra] non-result stream events:\n" + p.tail.String()
 }
 
 var claudeRateLimitRe = regexp.MustCompile(`(?i)rate.limit|usage.limit|exceeded.*limit|too many requests`)
