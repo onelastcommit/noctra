@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"os"
 	"os/exec"
 	"strings"
 	"time"
@@ -219,13 +220,22 @@ func checkLinearKey(cfg *config.Config) check {
 	switch {
 	case cfg.ActorAppConfigured():
 		name = "LINEAR_OAUTH (actor=app)"
-		store, err := state.OpenMigrating(cfg.StateDB, cfg.StateFile)
-		if err == nil {
-			defer func() { _ = store.Close() }()
-		}
-		client = linearclient.New(cfg, store)
-		client.FallbackAPIKey = ""
 		isOAuth = true
+		if cfg.LinearOAuthRefreshToken == "" {
+			client = linearclient.New(cfg, nil)
+			client.FallbackAPIKey = ""
+			break
+		}
+		access, ok := storedLinearAccess(cfg.StateDB, time.Now())
+		if !ok {
+			return check{
+				name:   name,
+				ok:     true,
+				detail: "not checked: no unexpired app token stored yet",
+				hint:   "The service refreshes it on its next Linear call; doctor never refreshes, since that would rotate the token the service holds.",
+			}
+		}
+		client = linear.NewOAuth(access)
 	case cfg.LinearOAuthToken != "":
 		name = "LINEAR_OAUTH_TOKEN"
 		client = linear.NewOAuth(cfg.LinearOAuthToken)
@@ -256,6 +266,22 @@ func checkLinearKey(cfg *config.Config) check {
 		}
 	}
 	return check{name: name, ok: true, detail: fmt.Sprintf("authenticated as %s", who)}
+}
+
+func storedLinearAccess(dbPath string, now time.Time) (string, bool) {
+	if _, err := os.Stat(dbPath); err != nil {
+		return "", false
+	}
+	store, err := state.Open(dbPath)
+	if err != nil {
+		return "", false
+	}
+	defer func() { _ = store.Close() }()
+	access, expiresAt, _ := store.LoadOAuth()
+	if access == "" || !expiresAt.After(now) {
+		return "", false
+	}
+	return access, true
 }
 
 func checkDashboard(cfg *config.Config) check {
