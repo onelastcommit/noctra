@@ -24,6 +24,7 @@ noctra config set KEY=VALUE     # atomic write, keeps comments and other keys
 | `MAX_CONCURRENT` | `3` | Tickets in flight at once |
 | `AGENT_BACKEND` | `claude` | `claude`, `codex`, `copilot` or `antigravity` |
 | `CLAUDE_MODEL`, `CODEX_MODEL`, `COPILOT_MODEL`, `ANTIGRAVITY_MODEL` | CLI default | Model passed to that backend's CLI as `--model` |
+| `CLAUDE_LIGHT_MODEL`, `CODEX_LIGHT_MODEL`, `COPILOT_LIGHT_MODEL` | `haiku` for Claude, else the main model | Cheaper model for short tool-less runs: PR triage and learning from edits |
 
 State and label names are case-sensitive. Repos are routed by each Linear project's `Repo:` directive (see the [README](../README.md#map-projects-to-repos)), with `REPO_PATH` as a single-repo fallback. GitHub Issues use their own repo unless the issue body has a `Repo:` line; Jira reads `Repo:` from the issue description.
 
@@ -70,13 +71,15 @@ The daily caps are worth setting on a subscription login too: sweeps and Agent T
 | Knob | Off (default) | On |
 |------|---------------|-----|
 | `USE_AGENT_TEAMS` *(Claude only)* | One agent per ticket — cheap, runs anywhere | A lead agent delegates implementation, tests and review to teammates in parallel |
-| `GEMINI_API_KEY` | No external review | Gemini reviews the diff before the PR opens |
+| `GEMINI_API_KEY` or `REVIEW_BACKEND` | No external review | A second model reviews the diff before the PR opens |
 
-A second model has different blind spots. With the review gate on, Noctra sends the diff and ticket to Gemini, posts its findings as inline PR comments, and gives the agent `MAX_REVIEW_RETRIES` fix passes. If it still fails, the PR opens anyway, with the verdict posted as a PR comment. Expect roughly $0.01–$0.05 per ticket with `gemini-2.5-pro`.
+A second model has different blind spots. With the review gate on, Noctra sends the diff and ticket to the reviewer, posts its findings as inline PR comments, and gives the agent `MAX_REVIEW_RETRIES` fix passes. If it still fails, the PR opens anyway, with the verdict posted as a PR comment.
+
+`REVIEW_BACKEND` picks the reviewer. `gemini` (the default) uses `GEMINI_API_KEY`, or the Gemini CLI with `GEMINI_MODE=cli`; expect roughly $0.01–$0.05 per ticket with `gemini-2.5-pro`. `claude`, `codex` or `copilot` runs that CLI with every tool turned off, on its existing login, so no extra key is needed. `REVIEW_MODEL` sets its model, defaulting to that backend's `<BACKEND>_MODEL`. Antigravity can't review, as it has no mode without tools. Reviewing with a different backend from `AGENT_BACKEND` keeps the second opinion independent.
 
 ### Language
 
-`ENGLISH_VARIANT` sets the spelling for everything the agent and the Gemini reviewer write: code comments, docs, commit messages, PR text and review replies. Use `british` (the default, e.g. "colour", "behaviour") or `american` (e.g. "color", "behavior"). Spellings fixed by a language or API, such as CSS properties and library identifiers, are left alone, and new names follow the codebase's existing convention.
+`ENGLISH_VARIANT` sets the spelling for everything the agent and the reviewer write: code comments, docs, commit messages, PR text and review replies. Use `british` (the default, e.g. "colour", "behaviour") or `american` (e.g. "color", "behavior"). Spellings fixed by a language or API, such as CSS properties and library identifiers, are left alone, and new names follow the codebase's existing convention.
 
 ## Auto-iterate on PR feedback
 
@@ -91,7 +94,7 @@ Noctra watches the PRs it opened. When review feedback lands (conversation comme
 
 ### Learning from your edits
 
-With auto-iterate on and the Gemini review gate configured, Noctra learns from merged PRs. It reads only the commits a human added on top of its own, has Gemini fold any reusable convention into a short per-repo list, and includes that list in later prompts for the same repo. Merges, bot commits and Noctra's own commits are ignored.
+With auto-iterate on, Noctra learns from merged PRs. It reads only the commits a human added on top of its own, has the reviewer (or, with no review gate, the agent's light model) fold any reusable convention into a short per-repo list, and includes that list in later prompts for the same repo. Merges, bot commits and Noctra's own commits are ignored.
 
 ## Plan before implementing
 

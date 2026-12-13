@@ -22,20 +22,20 @@ Almost everything in `internal/agent` is **shared**: the runner (`runCLI`), toke
 
 The model comes from the usage events, Claude's `result.modelUsage`, or for Codex `RunOptions.Model`, else the top-level `model` in `$CODEX_HOME/config.toml`, since `--json` drops the session header.
 
-**Model choice.** `<BACKEND>_MODEL` (`config.ModelEnvKey`) sets each backend's model. `p.runAgent` fills `RunOptions.Model` from `cfg.ModelFor(backend.Name())` only when the caller left it empty, so the triage model still wins. It is keyed by backend so a `CLAUDE_MODEL` never reaches a ticket labelled `agent:codex`.
+**Model choice.** `<BACKEND>_MODEL` (`config.ModelEnvKey`) sets each backend's model. `p.runAgent` fills `RunOptions.Model` from `cfg.ModelFor(backend.Name())` only when the caller left it empty, so a light model still wins. `<BACKEND>_LIGHT_MODEL` (`config.LightModelEnvKey`) sets the model for short tool-less runs; `p.lightModel` falls back to `agent.DefaultLightModel`, which names only Claude's `haiku`, because Codex and Copilot model IDs change with the account and plan. It is keyed by backend so a `CLAUDE_MODEL` never reaches a ticket labelled `agent:codex`.
 
-**Quick, tool-less runs.** `RunOptions.Model` and `RunOptions.NoTools` serve PR triage. `NoTools` swaps each CLI's auto-approval for a mode with no tools at all, because the triage prompt carries untrusted comment text. Each was verified against a "read this file" injection:
+**Quick, tool-less runs.** `RunOptions.Model` and `RunOptions.NoTools` serve PR triage, the agent review gate (`REVIEW_BACKEND`) and lessons (`pipeline.textRun`). `NoTools` swaps each CLI's auto-approval for a mode with no tools at all, because those prompts carry untrusted comment text or diffs. Each was verified against a "read this file" injection:
 - Claude: `--tools "" --strict-mcp-config`. Without the latter, user MCP servers stay loaded (and a Haiku answer cost ~$0.19 instead of ~$0.002).
 - Codex: `--ignore-user-config` (drops user MCP servers and plugins), `--disable` for its shell, exec, apps, plugins, browser, computer-use and image features (`codexToolFeatures`), `web_search="disabled"`, plus `--sandbox read-only --skip-git-repo-check`. A read-only sandbox alone still lets the shell read any file.
 - Copilot: `--available-tools=noctra-no-tools`, an allow-list naming a tool that doesn't exist, plus `--disable-builtin-mcps`. Merely dropping `--allow-all-tools` still lets `view` read files and MCP tools run.
-- Antigravity: no verified mode. Headless runs refuse commands and file reads, but `read_url_content` still fetches URLs, so `agent.TriageSupported` excludes it and its PRs engage directly.
+- Antigravity: no verified mode. Headless runs refuse commands and file reads, but `read_url_content` still fetches URLs, so `agent.NoToolsSupported` excludes it and its PRs engage directly.
 
 `p.runAgent` skips plugins for `NoTools` runs.
 
 **Log layout.** Each run's log entry ends with a `[noctra] agent response:` block (`agent.ResponseHeader`) holding only the agent's final answer; transcripts, stream events, stderr and abort notes go above it. When the agent omits the summary markers, `ExtractSummary` reads only the last response block, so nothing else can reach a PR description. Each parser picks the answer out (Claude's `result`, Copilot's `phase: final_answer`, Antigravity's `result`, Codex's last `agent_message`) and keeps only failure events as diagnostics. `runCLI` keeps no copy of the raw stream: a long run's transcript would otherwise sit in memory for every concurrent run.
 
 **Tool lines.** Every tool call is logged live as one `[tool] <name>: <detail>` line (`agent.ToolLinePrefix`, `toolCallLine`), the detail being the command, path, pattern or URL, collapsed to one line and capped at 200 characters. Claude reads `tool_use` blocks, Copilot `tool.execution_start`, Antigravity tool `step_update`s, Codex any item that is not a message, reasoning or error (`command_execution`, `file_change`, `mcp_tool_call`…), once per item ID. `HasRateLimit` and `AuthFailureLine` skip tool lines (`withoutToolLines`), or a failed run whose agent ran `grep "rate limit"` would be treated as rate-limited.
-2. **Rate-limit parsing** — `claudeRateLimitRe` / `codexRateLimitRe` / `copilotRateLimitRe` / `antigravityRateLimitRe`, since the CLIs phrase quota errors differently.
+2. **Rate-limit parsing** — one shared `agent.HasRateLimit` covers every CLI's wording (`rate limit`, `rate_limit_exceeded`, `usage limit`, `quota`, `RESOURCE_EXHAUSTED`, `too many requests`). Extend that pattern rather than adding a per-backend one: a phrase one CLI uses today another adopts tomorrow.
 
 A new backend implements `Backend`, registers its name in `agent.New`, and adds its CLI to the `config.agentCLIs` map (`config.RequiredCLIs` builds the required set: it is `git` + `gh` + the selected agent CLI; `CheckCLIs`, `doctor` and the wizard surface it).
 

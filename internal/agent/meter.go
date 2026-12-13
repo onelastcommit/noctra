@@ -64,10 +64,17 @@ type usageMeter struct {
 	haveReported  bool
 	reportedCost  float64
 	reportedModel string
+
+	requestedModel string
 }
 
 func newUsageMeter(limit int64, onLimit context.CancelFunc) *usageMeter {
 	return &usageMeter{limit: limit, onLimit: onLimit}
+}
+
+func (m *usageMeter) requesting(model string) *usageMeter {
+	m.requestedModel = model
+	return m
 }
 
 func (m *usageMeter) call(id, model string, t tokenCount) {
@@ -112,7 +119,10 @@ func (m *usageMeter) model() string {
 	if p := primaryModel(m.models); p != "" {
 		return p
 	}
-	return m.lastSeen
+	if m.lastSeen != "" {
+		return m.lastSeen
+	}
+	return m.requestedModel
 }
 
 func (m *usageMeter) usage() Usage {

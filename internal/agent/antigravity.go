@@ -3,7 +3,6 @@ package agent
 import (
 	"context"
 	"encoding/json"
-	"regexp"
 	"strconv"
 )
 
@@ -130,9 +129,3 @@ func (p *antigravityParser) response() string {
 }
 
 func (p *antigravityParser) diagnostics() string { return p.diag.String() }
-
-var antigravityRateLimitRe = regexp.MustCompile(`(?i)rate.?limit|usage.?limit|quota|resource.?exhausted|exceeded.*limit|too many requests`)
-
-func (antigravityBackend) HasRateLimit(output string) bool {
-	return antigravityRateLimitRe.MatchString(withoutToolLines(output))
-}

@@ -73,6 +73,7 @@ const (
 	DefaultMaxRetries       = 3
 	DefaultAgentTimeout     = 45 * time.Minute
 	DefaultAuthServiceURL   = "https://auth.getnoctra.dev"
+	DefaultReviewBackend    = "gemini"
 	DefaultGeminiMode       = "api"
 	DefaultGeminiModel      = "gemini-2.5-pro"
 	DefaultMaxReviewRetries = 1
@@ -121,6 +122,7 @@ func EnvDefaults() map[string]string {
 		"AGENT_TIMEOUT_MINUTES":    strconv.Itoa(int(DefaultAgentTimeout / time.Minute)),
 		"TELEGRAM_ENABLED":         "false",
 		"VERBOSE_NOTIFICATIONS":    "false",
+		"REVIEW_BACKEND":           DefaultReviewBackend,
 		"GEMINI_MODE":              DefaultGeminiMode,
 		"GEMINI_MODEL":             DefaultGeminiModel,
 		"MAX_REVIEW_RETRIES":       strconv.Itoa(DefaultMaxReviewRetries),
@@ -187,6 +189,7 @@ type Config struct {
 
 	AgentBackend  string
 	AgentModels   map[string]string
+	LightModels   map[string]string
 	PluginPacks   []string
 	PluginsExtra  []string
 	PluginsDir    string
@@ -208,6 +211,8 @@ type Config struct {
 
 	VerboseNotifications bool
 
+	ReviewBackend    string
+	ReviewModel      string
 	GeminiMode       string
 	GeminiAPIKey     string
 	GeminiModel      string
@@ -294,7 +299,8 @@ func Load(scriptDir string) (*Config, error) {
 		MainBranch: getenv(fileEnv, "MAIN_BRANCH", DefaultMainBranch),
 
 		AgentBackend:  strings.ToLower(strings.TrimSpace(getenv(fileEnv, "AGENT_BACKEND", DefaultAgentBackend))),
-		AgentModels:   agentModels(fileEnv),
+		AgentModels:   agentModels(fileEnv, ModelEnvKey),
+		LightModels:   agentModels(fileEnv, LightModelEnvKey),
 		UseAgentTeams: getbool(fileEnv, "USE_AGENT_TEAMS", false),
 		PluginPacks:   lowerList(getlist(fileEnv, "AGENT_PLUGIN_PACKS")),
 		PluginsExtra:  getlist(fileEnv, "AGENT_PLUGINS_EXTRA"),
@@ -309,6 +315,9 @@ func Load(scriptDir string) (*Config, error) {
 		SlackWebhookURL: getenv(fileEnv, "SLACK_WEBHOOK_URL", ""),
 
 		DiscordWebhookURL: getenv(fileEnv, "DISCORD_WEBHOOK_URL", ""),
+
+		ReviewBackend: strings.ToLower(strings.TrimSpace(getenv(fileEnv, "REVIEW_BACKEND", DefaultReviewBackend))),
+		ReviewModel:   strings.TrimSpace(getenv(fileEnv, "REVIEW_MODEL", "")),
 
 		GeminiMode:   strings.ToLower(strings.TrimSpace(getenv(fileEnv, "GEMINI_MODE", DefaultGeminiMode))),
 		GeminiAPIKey: getenv(fileEnv, "GEMINI_API_KEY", ""),
@@ -465,6 +474,8 @@ func (c *Config) Validate() error {
 		}
 	}
 
+	errs = append(errs, c.reviewBackendErrors()...)
+
 	switch c.GeminiMode {
 	case "api", "cli":
 	default:
@@ -532,10 +543,14 @@ func ModelEnvKey(backend string) string {
 	return strings.ToUpper(backend) + "_MODEL"
 }
 
-func agentModels(fileEnv map[string]string) map[string]string {
+func LightModelEnvKey(backend string) string {
+	return strings.ToUpper(backend) + "_LIGHT_MODEL"
+}
+
+func agentModels(fileEnv map[string]string, envKey func(string) string) map[string]string {
 	models := map[string]string{}
 	for backend := range agentCLIs {
-		if model := strings.TrimSpace(getenv(fileEnv, ModelEnvKey(backend), "")); model != "" {
+		if model := strings.TrimSpace(getenv(fileEnv, envKey(backend), "")); model != "" {
 			models[backend] = model
 		}
 	}
@@ -544,6 +559,24 @@ func agentModels(fileEnv map[string]string) map[string]string {
 
 func (c *Config) ModelFor(backend string) string {
 	return c.AgentModels[backend]
+}
+
+func (c *Config) LightModelFor(backend string) string {
+	return c.LightModels[backend]
+}
+
+func (c *Config) reviewBackendErrors() []string {
+	switch c.ReviewBackend {
+	case "", DefaultReviewBackend, "claude", "codex", "copilot":
+		return nil
+	case "antigravity":
+		return []string{"REVIEW_BACKEND=antigravity is not supported: its headless mode can still fetch URLs, so it cannot review untrusted diffs with tools off"}
+	}
+	return []string{fmt.Sprintf("REVIEW_BACKEND must be \"gemini\", \"claude\", \"codex\" or \"copilot\", got %q", c.ReviewBackend)}
+}
+
+func (c *Config) ReviewsWithAgent() bool {
+	return c.ReviewBackend != "" && c.ReviewBackend != DefaultReviewBackend
 }
 
 func (c *Config) RequiredCLIs() []string {

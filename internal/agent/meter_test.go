@@ -137,3 +137,37 @@ func TestCopilotParser_UsageFromAssistantUsageEvents(t *testing.T) {
 		t.Fatalf("model %q cost %v, want the model priced from its counts", u.Model, u.CostUSD)
 	}
 }
+
+func TestUsageMeter_FallsBackToTheRequestedModel(t *testing.T) {
+	m := newUsageMeter(0, nil).requesting("gpt-5.6-luna")
+	m.final(tokenCount{Input: 1_000_000}, 0, "")
+	u := m.usage()
+	if u.Model != "gpt-5.6-luna" {
+		t.Fatalf("Model = %q, want the requested model when the CLI names none", u.Model)
+	}
+	if u.CostUSD != 0.20 {
+		t.Fatalf("CostUSD = %v, want 1M input at $0.20", u.CostUSD)
+	}
+}
+
+func TestKnownPrices_MatchesTheMostSpecificModel(t *testing.T) {
+	cases := map[string]float64{
+		"gpt-6.2-astra":                 8,
+		"gpt-6-astra":                   10,
+		"gpt-6.1-sol":                   2,
+		"gemini-3.1-flash-lite":         0.25,
+		"gemini-3-flash-preview":        0.50,
+		"gemini-3.1-pro-preview":        2,
+		"claude-opus-5-5":               4,
+		"models/gemini-4-hydrogen-0612": 1.50,
+	}
+	for model, input := range cases {
+		prices, ok := knownPrices(model)
+		if !ok || prices.InputPerMTok != input {
+			t.Errorf("knownPrices(%q) = %v, %v; want input $%v", model, prices.InputPerMTok, ok, input)
+		}
+	}
+	if _, ok := knownPrices("gpt-reserve"); ok {
+		t.Error("gpt-reserve has no published price and must not be guessed")
+	}
+}

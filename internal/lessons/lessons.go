@@ -97,7 +97,7 @@ func processMergedPR(ctx context.Context, store *state.Store, resolver *repo.Res
 	}
 
 	if reviewGate == nil || !reviewGate.Enabled() {
-		return errors.New("gemini review gate is not enabled/configured; cannot summarize human edits")
+		return errors.New("no model available to summarise human edits: configure a reviewer, or use an agent backend with a tool-less mode")
 	}
 
 	repoSlug := repo.Slug(ownerRepo)

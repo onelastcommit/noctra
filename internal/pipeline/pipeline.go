@@ -112,7 +112,6 @@ func New(cfg *config.Config) *Pipeline {
 		linear:   linearClient,
 		resolver: repo.FromConfig(cfg),
 		notifier: buildNotifier(cfg),
-		review:   review.NewWithMode(cfg.GeminiMode, cfg.GeminiAPIKey, cfg.GeminiModel).WithLanguage(agent.LanguageSection(cfg.EnglishVariant)),
 		agent:    backend,
 		budget: budget.New(budget.Config{
 			MaxDailyTokens: cfg.MaxDailyTokens,
@@ -131,6 +130,7 @@ func New(cfg *config.Config) *Pipeline {
 		store:          store,
 	}
 	p.sources = buildTicketSources(cfg, linearClient)
+	p.review = p.newReviewGate()
 
 	p.linear.OnDegrade = func(cause error) {
 		p.notifier.Send(context.Background(),
@@ -677,8 +677,15 @@ func (p *Pipeline) runAgent(ctx context.Context, backend agent.Backend, opts age
 	return backend.Run(ctx, opts)
 }
 
+func (p *Pipeline) lightModel(backend agent.Backend) string {
+	if model := p.cfg.LightModelFor(backend.Name()); model != "" {
+		return model
+	}
+	return agent.DefaultLightModel(backend.Name())
+}
+
 func rateLimited(b agent.Backend, runErr error, output string) bool {
-	return runErr != nil && b.HasRateLimit(output)
+	return runErr != nil && agent.HasRateLimit(output)
 }
 
 func buildNotifier(cfg *config.Config) *notify.Multi {
@@ -745,7 +752,7 @@ func buildTicketSources(cfg *config.Config, linearClient *linear.Client) []sourc
 func (p *Pipeline) banner() {
 	reviewMode := "Disabled"
 	if p.review.Enabled() {
-		reviewMode = fmt.Sprintf("Gemini %s (%s)", p.review.Mode, p.review.Model)
+		reviewMode = strings.ReplaceAll(p.review.Label(), "`", "")
 	}
 	notifyMode := p.notifier.String()
 	agentMode := fmt.Sprintf("per-ticket via label (default: %s)", p.agent.Label())
@@ -754,6 +761,9 @@ func (p *Pipeline) banner() {
 	}
 	if models := modelSummary(p.cfg.AgentModels); models != "" {
 		agentMode += ", models: " + models
+	}
+	if light := modelSummary(p.cfg.LightModels); light != "" {
+		agentMode += ", light models: " + light
 	}
 	autoIterMode := "Disabled"
 	if p.watcher != nil {

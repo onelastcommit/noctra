@@ -290,62 +290,21 @@ func TestBackend_CoAuthor(t *testing.T) {
 	}
 }
 
-func TestHasRateLimit_PerBackend(t *testing.T) {
-	claude, _ := New("claude")
-	codex, _ := New("codex")
-	copilot, _ := New("copilot")
-	antigravity, _ := New("antigravity")
-
-	shared := map[string]bool{
+func TestHasRateLimit_OnePatternForEveryBackend(t *testing.T) {
+	cases := map[string]bool{
 		"All good":                                     false,
 		"Error: rate limit exceeded":                   true,
+		"Error: rate_limit_exceeded":                   true,
 		"Error: too many requests":                     true,
 		"Hit a usage limit on the API":                 true,
 		"You have exceeded the daily request limit":    true,
+		"You have exceeded your current quota":         true,
+		"error: RESOURCE_EXHAUSTED":                    true,
 		"nothing wrong here, just chatting about apis": false,
 	}
-	for in, want := range shared {
-		if got := claude.HasRateLimit(in); got != want {
-			t.Errorf("claude.HasRateLimit(%q) = %v, want %v", in, got, want)
-		}
-		if got := codex.HasRateLimit(in); got != want {
-			t.Errorf("codex.HasRateLimit(%q) = %v, want %v", in, got, want)
-		}
-		if got := copilot.HasRateLimit(in); got != want {
-			t.Errorf("copilot.HasRateLimit(%q) = %v, want %v", in, got, want)
-		}
-		if got := antigravity.HasRateLimit(in); got != want {
-			t.Errorf("antigravity.HasRateLimit(%q) = %v, want %v", in, got, want)
-		}
-	}
-
-	codexOnly := []string{
-		"Error: rate_limit_exceeded",
-		"You have exceeded your current quota",
-	}
-	for _, in := range codexOnly {
-		if !codex.HasRateLimit(in) {
-			t.Errorf("codex.HasRateLimit(%q) = false, want true", in)
-		}
-	}
-
-	copilotOnly := []string{
-		"Error: rate_limit_exceeded",
-		"You have exceeded your current quota",
-	}
-	for _, in := range copilotOnly {
-		if !copilot.HasRateLimit(in) {
-			t.Errorf("copilot.HasRateLimit(%q) = false, want true", in)
-		}
-	}
-
-	antigravityOnly := []string{
-		"You have exceeded your current quota",
-		"error: RESOURCE_EXHAUSTED",
-	}
-	for _, in := range antigravityOnly {
-		if !antigravity.HasRateLimit(in) {
-			t.Errorf("antigravity.HasRateLimit(%q) = false, want true", in)
+	for in, want := range cases {
+		if got := HasRateLimit(in); got != want {
+			t.Errorf("HasRateLimit(%q) = %v, want %v", in, got, want)
 		}
 	}
 }

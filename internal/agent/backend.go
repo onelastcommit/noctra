@@ -72,7 +72,7 @@ func runCLI(ctx context.Context, bin string, args, env []string, opts RunOptions
 	defer logF.Close()
 	logW := &syncWriter{w: logF}
 
-	meter := newUsageMeter(opts.MaxTokens, cancel)
+	meter := newUsageMeter(opts.MaxTokens, cancel).requesting(opts.Model)
 	parsing := &parsingWriter{parser: parser, meter: meter, log: logW}
 	cmd := exec.CommandContext(runCtx, bin, args...)
 	cmd.Dir = opts.Workdir

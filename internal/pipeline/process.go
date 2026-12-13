@@ -321,20 +321,20 @@ func (p *Pipeline) process(ctx context.Context, issue source.Ticket) {
 	reviewAttempts := 0
 
 	if p.review.Enabled() {
-		logger.Info("running gemini review gate")
+		logger.Info("running review gate")
 		for i := 0; i <= p.cfg.MaxReviewRetries; i++ {
 			reviewAttempts = i + 1
 			diff := boundedReviewDiff(gitDiff(ctx, wt.Path, "origin/"+resolved.MainBranch))
 			r, err := p.review.Review(ctx, issue.Title, issue.Description, diff)
 			if err != nil {
 				if errors.Is(err, review.ErrUnavailable) {
-					logger.Warn("gemini review gate skipped", "err", err)
+					logger.Warn("review gate skipped", "err", err)
 					reviewPassed = true
 					reviewSkipped = true
 					reviewBody = r.Body
 					break
 				}
-				logger.Warn("gemini review request failed", "err", err)
+				logger.Warn("review request failed", "err", err)
 				reviewPassed = false
 				reviewBody = err.Error()
 				break
@@ -345,16 +345,16 @@ func (p *Pipeline) process(ctx context.Context, issue source.Ticket) {
 			if r.Skipped {
 				reviewPassed = true
 				reviewSkipped = true
-				logger.Warn("gemini review gate skipped", "reason", r.Body)
+				logger.Warn("review gate skipped", "reason", r.Body)
 				break
 			}
 			if r.Passed {
 				reviewPassed = true
-				logger.Info("✅ gemini review passed")
+				logger.Info("✅ review passed")
 				break
 			}
 			reviewPassed = false
-			logger.Info("🔄 gemini flagged issues", "attempt", i+1, "of", p.cfg.MaxReviewRetries+1)
+			logger.Info("🔄 reviewer flagged issues", "attempt", i+1, "of", p.cfg.MaxReviewRetries+1)
 
 			if i < p.cfg.MaxReviewRetries {
 				fixPrompt := fmt.Sprintf(`A code reviewer found issues with your implementation. Please fix them.
@@ -400,7 +400,7 @@ func (p *Pipeline) process(ctx context.Context, issue source.Ticket) {
 					logger.Warn("fix-pass timed out", "timeout", p.cfg.AgentTimeout)
 					p.bumpFailed(id)
 					p.ticketBackToTrigger(ctx, issue, fmt.Sprintf(
-						"⏰ **Noctra: Agent timed out**\n\n%s timed out after %s while fixing Gemini review feedback.\n\nTicket moved back to **%s**.",
+						"⏰ **Noctra: Agent timed out**\n\n%s timed out after %s while fixing review feedback.\n\nTicket moved back to **%s**.",
 						backend.Label(), p.cfg.AgentTimeout, p.cfg.TriggerState))
 					repo.CleanupWorktree(ctx, resolved.Path, p.cfg.WorktreeBase, id)
 					return
@@ -408,7 +408,7 @@ func (p *Pipeline) process(ctx context.Context, issue source.Ticket) {
 					logger.Warn("fix-pass aborted: per-run token ceiling reached", "max_tokens", p.cfg.AgentMaxTokens)
 					p.bumpFailed(id)
 					p.ticketBackToTrigger(ctx, issue, fmt.Sprintf(
-						"🧯 **Noctra: Per-run token ceiling reached**\n\n%s was stopped at the `AGENT_MAX_TOKENS` ceiling (%d) while fixing Gemini review feedback.\n\nTicket moved back to **%s**.",
+						"🧯 **Noctra: Per-run token ceiling reached**\n\n%s was stopped at the `AGENT_MAX_TOKENS` ceiling (%d) while fixing review feedback.\n\nTicket moved back to **%s**.",
 						backend.Label(), p.cfg.AgentMaxTokens, p.cfg.TriggerState))
 					repo.CleanupWorktree(ctx, resolved.Path, p.cfg.WorktreeBase, id)
 					return
@@ -417,7 +417,7 @@ func (p *Pipeline) process(ctx context.Context, issue source.Ticket) {
 					p.bumpFailed(id)
 					p.flagRateLimit()
 					p.ticketBackToTrigger(ctx, issue, fmt.Sprintf(
-						"🛑 **Noctra: Rate limit detected**\n\nThe agent hit a usage or rate limit while fixing Gemini review feedback.\n\nTicket moved back to **%s**. Noctra is shutting down to avoid further limit hits.",
+						"🛑 **Noctra: Rate limit detected**\n\nThe agent hit a usage or rate limit while fixing review feedback.\n\nTicket moved back to **%s**. Noctra is shutting down to avoid further limit hits.",
 						p.cfg.TriggerState))
 					repo.CleanupWorktree(ctx, resolved.Path, p.cfg.WorktreeBase, id)
 					return
@@ -428,7 +428,7 @@ func (p *Pipeline) process(ctx context.Context, issue source.Ticket) {
 			}
 		}
 		if !reviewPassed {
-			logger.Warn("gemini did not pass — creating PR with review comments attached",
+			logger.Warn("review did not pass — creating PR with review comments attached",
 				"attempts", reviewAttempts)
 		}
 	}
@@ -482,14 +482,14 @@ func (p *Pipeline) process(ctx context.Context, issue source.Ticket) {
 
 	if p.review.Enabled() && strings.TrimSpace(reviewBody) != "" {
 		if f, err := os.OpenFile(logFile, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644); err == nil {
-			fmt.Fprintf(f, "\n--- Gemini review (%s via %s) ---\n%s\n", p.review.Model, p.review.Mode, reviewBody)
+			fmt.Fprintf(f, "\n--- Review by %s ---\n%s\n", p.review.Label(), reviewBody)
 			_ = f.Close()
 		}
 	}
 
 	reviewComment := ""
 	if p.review.Enabled() {
-		model := fmt.Sprintf("Gemini `%s` via `%s`", p.review.Model, p.review.Mode)
+		model := p.review.Label()
 		switch {
 		case reviewSkipped:
 			reviewComment = fmt.Sprintf("⚠️ **Multi-model review:** Skipped (%s)\n\n%s", model, reviewBody)
@@ -508,11 +508,11 @@ func (p *Pipeline) process(ctx context.Context, issue source.Ticket) {
 		case reviewPassed:
 			reviewComment = fmt.Sprintf("✅ **Multi-model review:** Passed (%s)", model)
 			if body := strings.TrimSpace(reviewBody); body != "" {
-				reviewComment += fmt.Sprintf("\n\n<details>\n<summary>Gemini review</summary>\n\n```\n%s\n```\n\n</details>", body)
+				reviewComment += fmt.Sprintf("\n\n<details>\n<summary>Review</summary>\n\n```\n%s\n```\n\n</details>", body)
 			}
 		default:
 			reviewComment = fmt.Sprintf(
-				"⚠️ **Multi-model review:** Did not pass after %d attempt(s). Please review before merging:\n\n<details>\n<summary>Gemini review comments</summary>\n\n```\n%s\n```\n\n</details>",
+				"⚠️ **Multi-model review:** Did not pass after %d attempt(s). Please review before merging:\n\n<details>\n<summary>Review comments</summary>\n\n```\n%s\n```\n\n</details>",
 				reviewAttempts, reviewBody)
 		}
 	}
@@ -558,7 +558,7 @@ func (p *Pipeline) process(ctx context.Context, issue source.Ticket) {
 		headSHA := gitHead(ctx, wt.Path)
 		ics := make([]github.InlineComment, 0, len(reviewFindings))
 		for _, f := range reviewFindings {
-			body := inlineCommentBody(f, p.review.Model, p.review.Mode)
+			body := inlineCommentBody(f, p.review.Label())
 			ics = append(ics, github.InlineComment{Path: f.Path, Line: f.Line, Body: body})
 		}
 		posted := p.gh.PostInlineComments(ctx, prURL, headSHA, ics)

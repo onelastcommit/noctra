@@ -149,6 +149,14 @@ func ExtractSummary(logContents string) string {
 	return strings.Join(kept, "\n")
 }
 
+func LastResponse(logContents string) string {
+	i := strings.LastIndex(logContents, ResponseHeader)
+	if i < 0 {
+		return ""
+	}
+	return strings.TrimSpace(logContents[i+len(ResponseHeader):])
+}
+
 func lastAttempt(logContents string) string {
 	idx := strings.LastIndex(logContents, "--- Attempt ")
 	if idx < 0 {

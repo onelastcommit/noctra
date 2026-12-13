@@ -7,7 +7,7 @@ import (
 	"github.com/onelastcommit/noctra/internal/review"
 )
 
-func inlineCommentBody(f review.Finding, model, mode string) string {
+func inlineCommentBody(f review.Finding, reviewer string) string {
 	alert, label := "NOTE", "REVIEW"
 	switch strings.ToLower(f.Severity) {
 	case "high":
@@ -22,7 +22,7 @@ func inlineCommentBody(f review.Finding, model, mode string) string {
 		}
 	}
 
-	header := fmt.Sprintf("**%s** · 🌙 Noctra review (Gemini `%s` via `%s`)", label, model, mode)
+	header := fmt.Sprintf("**%s** · 🌙 Noctra review (%s)", label, reviewer)
 
 	var b strings.Builder
 	fmt.Fprintf(&b, "> [!%s]\n> %s\n>\n", alert, header)

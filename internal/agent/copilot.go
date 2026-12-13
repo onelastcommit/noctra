@@ -6,7 +6,6 @@ import (
 	"log/slog"
 	"os"
 	"os/exec"
-	"regexp"
 	"strings"
 )
 
@@ -123,9 +122,3 @@ func (p *copilotParser) response() string {
 }
 
 func (p *copilotParser) diagnostics() string { return p.diag.String() }
-
-var copilotRateLimitRe = regexp.MustCompile(`(?i)rate.?limit|usage.?limit|quota|exceeded.*limit|too many requests`)
-
-func (copilotBackend) HasRateLimit(output string) bool {
-	return copilotRateLimitRe.MatchString(withoutToolLines(output))
-}
