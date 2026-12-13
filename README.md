@@ -1,19 +1,26 @@
-# 🌙 Noctra
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-dark.svg">
+    <img src="docs/assets/logo-light.svg" width="64" height="64" alt="">
+  </picture>
+</p>
 
-> Move tickets to Next. Go to sleep. Wake up to PRs.
+# Noctra
+
+> Tickets in. Pull requests out. You keep the merge.
 
 [![CI](https://github.com/onelastcommit/noctra/actions/workflows/ci.yml/badge.svg)](https://github.com/onelastcommit/noctra/actions/workflows/ci.yml)
 [![Docker](https://github.com/onelastcommit/noctra/actions/workflows/docker.yml/badge.svg)](https://github.com/onelastcommit/noctra/actions/workflows/docker.yml)
 [![Release](https://img.shields.io/github/v/release/onelastcommit/noctra?sort=semver)](https://github.com/onelastcommit/noctra/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Go](https://img.shields.io/badge/Go-1.23+-00ADD8.svg)](go.mod)
-[![Website](https://img.shields.io/badge/website-getnoctra.dev-7C3AED.svg)](https://getnoctra.dev)
+[![Website](https://img.shields.io/badge/website-getnoctra.dev-9AA8FF.svg)](https://getnoctra.dev)
 
 Part of [One Last Commit](https://github.com/onelastcommit): small ideas, taken further than strictly necessary.
 
-Noctra picks up your Linear tickets, implements them with your coding agent of choice — **Claude Code, OpenAI Codex, GitHub Copilot or Google Antigravity** — and opens PRs while you sleep. It can keep iterating on review feedback and CI failures, and you can drive it from Telegram.
+Noctra picks up your tickets from Linear, Jira or GitHub Issues, implements them with your coding agent of choice (**Claude Code, OpenAI Codex, GitHub Copilot or Google Antigravity**) and opens PRs while you sleep. It can keep iterating on review feedback and CI failures, and you can drive it from Telegram.
 
-<!-- TODO(maintainer): drop a ~20s demo GIF here — drag a ticket to "Next" → PR appears — e.g. ![demo](docs/demo.gif) -->
+<p align="center"><img src="docs/assets/hero.png" alt="An illustrative night: three tickets from Linear, Jira and GitHub Issues worked in parallel by Nyx, the Noctra robot; by 08:30 two pull requests are ready and one ticket is waiting for you." width="100%"></p>
 
 ## How it works
 
@@ -54,7 +61,7 @@ Tell each Linear **project** which repo its tickets belong to by adding a line t
 
 ```
 Repo: your-org/your-repo
-Branch: main        (optional — defaults to the repo's default branch)
+Branch: main        (optional; defaults to the repo's default branch)
 ```
 
 `Repo:` takes `owner/name` or any git URL (SSH, GitLab and other hosts work). Noctra clones on demand, so nothing needs to be set up in advance. Then drag a ticket into **Next**.
@@ -112,17 +119,17 @@ With the Gemini review gate on, diffs and ticket text are sent to Google's Gemin
 
 ## Documentation
 
-- [Configuration](docs/configuration.md) — triggers, caps, review gate, auto-iterate, sweeps, Telegram, dashboard
-- [Deploying and operating](docs/deployment.md) — install options, Docker, cloud, Pi, systemd, upgrades
-- [GitHub identity](docs/github-app.md) — acting as `noctra-agent[bot]`
-- [`.env.example`](.env.example) — every setting with its default
+- [Configuration](docs/configuration.md: triggers, caps, review gate, auto-iterate, sweeps, Telegram, dashboard
+- [Deploying and operating](docs/deployment.md: install options, Docker, cloud, Pi, systemd, upgrades
+- [GitHub identity](docs/github-app.md: acting as `noctra-agent[bot]`
+- [`.env.example`](.env.example: every setting with its default
 
 ## Contributing
 
-PRs welcome — bug fixes, deploy targets, or new agent, ticket-source or git backends. See [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md). Fun fact: Noctra implements many of its own tickets.
+PRs welcome: bug fixes, deploy targets, or new agent, ticket-source or git backends. See [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md). Fun fact: Noctra implements many of its own tickets.
 
 ## Credits
 
 Built on [Claude Code](https://docs.anthropic.com/en/docs/claude-code), [OpenAI Codex](https://github.com/openai/codex), [GitHub Copilot](https://github.com/features/copilot), [Google Antigravity](https://antigravity.google) and [Gemini](https://aistudio.google.com). Inspired by Damian Galarza's agent loop patterns and the wider agentic-coding community.
 
-*MIT License — use freely, fork boldly, sleep soundly.*
+*MIT License: use freely, fork boldly, sleep soundly.*
