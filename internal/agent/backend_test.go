@@ -107,7 +107,7 @@ func TestClaudeStreamArgs_UsesStreamJSONWithVerbose(t *testing.T) {
 
 func TestClaudeUsageTotal_LeavesOutCacheReads(t *testing.T) {
 	u := claudeUsage{InputTokens: 10, OutputTokens: 20, CacheCreationInputTokens: 5, CacheReadInputTokens: 100}
-	if got, want := u.total(), int64(35); got != want {
+	if got, want := u.total(), int64(10+20+5); got != want {
 		t.Errorf("claudeUsage.total() = %d, want %d", got, want)
 	}
 }

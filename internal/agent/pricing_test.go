@@ -49,19 +49,25 @@ func TestClaudeUsageAddAndConvert(t *testing.T) {
 	cum.add(claudeUsage{InputTokens: 10, OutputTokens: 5, CacheCreationInputTokens: 2, CacheReadInputTokens: 100})
 	cum.add(claudeUsage{InputTokens: 1, OutputTokens: 2, CacheCreationInputTokens: 3, CacheReadInputTokens: 4})
 
-	if cum.total() != 23 {
-		t.Fatalf("total = %d, want 23", cum.total())
+	const (
+		wantInput  = (10 + 1) + (2 + 3)
+		wantOutput = 5 + 2
+		wantTotal  = wantInput + wantOutput
+	)
+
+	if cum.total() != wantTotal {
+		t.Fatalf("total = %d, want %d: input, cache writes and output, without the cache reads", cum.total(), wantTotal)
 	}
 
 	u := cum.toUsage("claude-sonnet-5")
-	if u.TotalTokens != 23 {
-		t.Errorf("TotalTokens = %d, want 23", u.TotalTokens)
+	if u.TotalTokens != wantTotal {
+		t.Errorf("TotalTokens = %d, want %d", u.TotalTokens, wantTotal)
 	}
-	if u.OutputTokens != 7 {
-		t.Errorf("OutputTokens = %d, want 7", u.OutputTokens)
+	if u.OutputTokens != wantOutput {
+		t.Errorf("OutputTokens = %d, want %d", u.OutputTokens, wantOutput)
 	}
-	if u.InputTokens != 16 {
-		t.Errorf("InputTokens = %d, want 16", u.InputTokens)
+	if u.InputTokens != wantInput {
+		t.Errorf("InputTokens = %d, want %d: input plus cache writes", u.InputTokens, wantInput)
 	}
 	if u.CostUSD <= 0 {
 		t.Errorf("CostUSD = %v, want a positive estimate", u.CostUSD)
