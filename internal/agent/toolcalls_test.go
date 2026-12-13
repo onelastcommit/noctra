@@ -174,7 +174,7 @@ func TestRunCLI_WithParserLogsToolLinesAndParsedResponse(t *testing.T) {
 		t.Fatal(err)
 	}
 	opts := RunOptions{LogFile: filepath.Join(dir, "agent.log"), Workdir: dir}
-	if _, _, err := runCLI(context.Background(), "sh", []string{"-c", "cat " + events + "; echo stats >&2"}, nil, opts, &copilotParser{}); err != nil {
+	if _, err := runCLI(context.Background(), "sh", []string{"-c", "cat " + events + "; echo stats >&2"}, nil, opts, &copilotParser{}); err != nil {
 		t.Fatal(err)
 	}
 	raw, _ := os.ReadFile(opts.LogFile)

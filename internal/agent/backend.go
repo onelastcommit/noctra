@@ -1,7 +1,6 @@
 package agent
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -10,7 +9,6 @@ import (
 	"os"
 	"os/exec"
 	"strings"
-	"sync"
 
 	"github.com/onelastcommit/noctra/internal/ghauth"
 	"github.com/onelastcommit/noctra/internal/plugins"
@@ -60,7 +58,7 @@ func New(name string) (Backend, error) {
 	}
 }
 
-func runCLI(ctx context.Context, bin string, args, env []string, opts RunOptions, parser streamParser) (Usage, string, error) {
+func runCLI(ctx context.Context, bin string, args, env []string, opts RunOptions, parser streamParser) (Usage, error) {
 	runCtx, cancel := context.WithCancel(ctx)
 	if opts.Timeout > 0 {
 		runCtx, cancel = context.WithTimeout(ctx, opts.Timeout)
@@ -69,45 +67,32 @@ func runCLI(ctx context.Context, bin string, args, env []string, opts RunOptions
 
 	logF, err := openRunLog(ctx, opts)
 	if err != nil {
-		return Usage{}, "", err
+		return Usage{}, err
 	}
 	defer logF.Close()
 	logW := &syncWriter{w: logF}
 
 	meter := newUsageMeter(opts.MaxTokens, cancel)
-	var (
-		combined lockedBuffer
-		stdout   bytes.Buffer
-		parsing  *parsingWriter
-	)
+	parsing := &parsingWriter{parser: parser, meter: meter, log: logW}
 	cmd := exec.CommandContext(runCtx, bin, args...)
 	cmd.Dir = opts.Workdir
-	cmd.Stdout = io.MultiWriter(&stdout, &combined)
-	if parser != nil {
-		parsing = &parsingWriter{parser: parser, meter: meter, log: logW}
-		cmd.Stdout = io.MultiWriter(parsing, &combined)
-	}
-	cmd.Stderr = io.MultiWriter(logW, &combined)
+	cmd.Stdout = parsing
+	cmd.Stderr = logW
 	if env := childEnv(env, opts); env != nil {
 		cmd.Env = env
 	}
 
 	err = cmd.Run()
-	if parsing != nil {
-		parsing.flush()
-		writeRunTrailer(logF, joinNonEmpty(parser.diagnostics(), meter.capNote()), parser.response())
-	} else {
-		writeRunTrailer(logF, "", stdout.String())
-	}
+	parsing.flush()
+	writeRunTrailer(logF, joinNonEmpty(parser.diagnostics(), meter.capNote()), parser.response())
 	usage := meter.usage()
-	output := combined.String()
 	switch {
 	case meter.tripped:
-		return usage, output, meter.capErr()
+		return usage, meter.capErr()
 	case err != nil && runCtx.Err() == context.DeadlineExceeded:
-		return usage, output, fmt.Errorf("%w: %w", ErrTimedOut, err)
+		return usage, fmt.Errorf("%w: %w", ErrTimedOut, err)
 	}
-	return usage, output, err
+	return usage, err
 }
 
 func joinNonEmpty(parts ...string) string {
@@ -118,23 +103,6 @@ func joinNonEmpty(parts ...string) string {
 		}
 	}
 	return strings.Join(kept, "\n\n")
-}
-
-type lockedBuffer struct {
-	mu  sync.Mutex
-	buf bytes.Buffer
-}
-
-func (b *lockedBuffer) Write(p []byte) (int, error) {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	return b.buf.Write(p)
-}
-
-func (b *lockedBuffer) String() string {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	return b.buf.String()
 }
 
 func openRunLog(ctx context.Context, opts RunOptions) (*os.File, error) {

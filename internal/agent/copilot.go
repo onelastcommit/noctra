@@ -21,7 +21,7 @@ func (copilotBackend) CoAuthor() string {
 
 func (b copilotBackend) Run(ctx context.Context, opts RunOptions) (Usage, error) {
 	defer stageSkills(opts)()
-	usage, _, err := runCLI(ctx, b.CLI(), copilotArgs(opts), copilotEnv(ctx), opts, &copilotParser{})
+	usage, err := runCLI(ctx, b.CLI(), copilotArgs(opts), copilotEnv(ctx), opts, &copilotParser{})
 	return usage, err
 }
 

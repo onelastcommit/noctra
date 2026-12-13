@@ -16,7 +16,7 @@ func (antigravityBackend) CoAuthor() string { return "Antigravity <noreply@googl
 
 func (b antigravityBackend) Run(ctx context.Context, opts RunOptions) (Usage, error) {
 	defer stageSkills(opts)()
-	usage, _, err := runCLI(ctx, b.CLI(), antigravityArgs(opts), nil, opts, &antigravityParser{})
+	usage, err := runCLI(ctx, b.CLI(), antigravityArgs(opts), nil, opts, &antigravityParser{})
 	return usage, err
 }
 

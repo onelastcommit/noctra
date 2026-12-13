@@ -23,7 +23,7 @@ func (b claudeBackend) Run(ctx context.Context, opts RunOptions) (Usage, error) 
 		env = append(os.Environ(), "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1")
 	}
 
-	usage, _, err := runCLI(ctx, b.CLI(), claudeStreamArgs(opts), env, opts, &claudeParser{})
+	usage, err := runCLI(ctx, b.CLI(), claudeStreamArgs(opts), env, opts, &claudeParser{})
 	return usage, err
 }
 

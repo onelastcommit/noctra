@@ -1,7 +1,6 @@
 package agent
 
 import (
-	"context"
 	"errors"
 	"os"
 	"path/filepath"
@@ -142,25 +141,6 @@ func TestExtractSummary_FallbackReadsOnlyLastResponseBlock(t *testing.T) {
 	got := ExtractSummary(log)
 	if got != "Implemented the feature." {
 		t.Errorf("fallback should read only the last response block, got: %q", got)
-	}
-}
-
-func TestRunCLI_LogsStderrLiveThenStdoutAsResponse(t *testing.T) {
-	logFile := filepath.Join(t.TempDir(), "agent.log")
-	opts := RunOptions{LogFile: logFile, Workdir: t.TempDir()}
-	_, out, err := runCLI(context.Background(), "sh",
-		[]string{"-c", "echo transcript >&2; echo final answer; echo footer >&2"}, nil, opts, nil)
-	if err != nil {
-		t.Fatalf("runCLI: %v", err)
-	}
-	for _, want := range []string{"transcript", "final answer", "footer"} {
-		if !strings.Contains(out, want) {
-			t.Errorf("combined output missing %q: %q", want, out)
-		}
-	}
-	raw, _ := os.ReadFile(logFile)
-	if got := ExtractSummary(string(raw)); got != "final answer" {
-		t.Errorf("summary = %q, want only the stdout answer; log:\n%s", got, raw)
 	}
 }
 

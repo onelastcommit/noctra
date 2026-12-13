@@ -18,7 +18,7 @@ func (codexBackend) CoAuthor() string { return "Codex <noreply@openai.com>" }
 
 func (b codexBackend) Run(ctx context.Context, opts RunOptions) (Usage, error) {
 	defer stageSkills(opts)()
-	usage, _, err := runCLI(ctx, b.CLI(), codexArgs(opts), nil, opts, &codexParser{})
+	usage, err := runCLI(ctx, b.CLI(), codexArgs(opts), nil, opts, &codexParser{})
 	if usage.Model == "" {
 		usage.Model = codexModel(opts)
 	}
