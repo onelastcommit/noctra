@@ -128,7 +128,7 @@ Set `TELEGRAM_ENABLED=true` with a bot token and chat ID, and Noctra sends updat
 
 `/help` lists everything.
 
-`SLACK_WEBHOOK_URL` and `DISCORD_WEBHOOK_URL` add one-way notifications; a non-empty URL turns each on. `VERBOSE_NOTIFICATIONS=true` also pings on every dispatch.
+`SLACK_WEBHOOK_URL` and `DISCORD_WEBHOOK_URL` add one-way notifications; a non-empty URL turns each on. `VERBOSE_NOTIFICATIONS=true` also pings on every dispatch. A sweep cycle reports once, as a digest when its last task finishes.
 
 ## Credential health check
 

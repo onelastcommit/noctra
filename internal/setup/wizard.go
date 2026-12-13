@@ -258,7 +258,7 @@ func Run(scriptDir string) error {
 		}
 		wasVerbose := isTruthy(existingEnv["VERBOSE_NOTIFICATIONS"]) ||
 			isTruthy(existingEnv["TELEGRAM_VERBOSE"])
-		verbosePrompt := "Also notify on every ticket dispatch, plan, and sweep (more chatty)?"
+		verbosePrompt := "Also notify on every ticket dispatch and plan (more chatty)?"
 		if wasVerbose {
 			verbosePrompt = "Verbose notifications are currently on. Keep them?"
 		}
