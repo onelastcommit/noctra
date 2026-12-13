@@ -83,7 +83,7 @@ func TestClaudeRun_LogsToolCallsAboveTheResponse(t *testing.T) {
 func feedAll(p streamParser, sample string) []string {
 	var tools []string
 	for _, l := range strings.Split(strings.TrimSpace(sample), "\n") {
-		if tl := p.feed([]byte(l)); tl != "" {
+		if tl := p.feed([]byte(l), newUsageMeter(0, nil)); tl != "" {
 			tools = append(tools, tl)
 		}
 	}
@@ -174,7 +174,7 @@ func TestRunCLI_WithParserLogsToolLinesAndParsedResponse(t *testing.T) {
 		t.Fatal(err)
 	}
 	opts := RunOptions{LogFile: filepath.Join(dir, "agent.log"), Workdir: dir}
-	if _, err := runCLI(context.Background(), "sh", []string{"-c", "cat " + events + "; echo stats >&2"}, nil, opts, &copilotParser{}); err != nil {
+	if _, _, err := runCLI(context.Background(), "sh", []string{"-c", "cat " + events + "; echo stats >&2"}, nil, opts, &copilotParser{}); err != nil {
 		t.Fatal(err)
 	}
 	raw, _ := os.ReadFile(opts.LogFile)

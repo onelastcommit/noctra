@@ -101,16 +101,37 @@ func TestRunStream_ModelSurvivesAbort(t *testing.T) {
 	}
 }
 
-func TestCodexModel_ReadsTheSessionHeader(t *testing.T) {
-	out := "Reading additional input from stdin...\nOpenAI Codex v0.137.0\n--------\nworkdir: /w\nmodel: gpt-5.5\nprovider: openai\n--------\nuser\nthe ticket mentions model: something-else in prose\n"
-	if got := codexModel(out); got != "gpt-5.5" {
+func TestCodexModel_PrefersTheRequestedModel(t *testing.T) {
+	t.Setenv("CODEX_HOME", t.TempDir())
+	if got := codexModel(RunOptions{Model: "gpt-5.6-luna"}); got != "gpt-5.6-luna" {
 		t.Fatalf("got %q", got)
 	}
-	if got := RunnerLabel("OpenAI Codex", codexModel(out)); got != "OpenAI Codex (GPT-5.5)" {
+	if got := RunnerLabel("OpenAI Codex", codexModel(RunOptions{Model: "gpt-5.5"})); got != "OpenAI Codex (GPT-5.5)" {
 		t.Fatalf("label %q", got)
 	}
-	if codexModel("no header here") != "" {
-		t.Fatal("missing header must give no model")
+}
+
+func TestCodexModel_FallsBackToTheConfiguredModel(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("CODEX_HOME", home)
+	config := "model = \"gpt-5.6-terra\"\nmodel_reasoning_effort = \"medium\"\n\n[profiles.fast]\nmodel = \"gpt-reserve\"\n"
+	if err := os.WriteFile(filepath.Join(home, "config.toml"), []byte(config), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := codexModel(RunOptions{}); got != "gpt-5.6-terra" {
+		t.Fatalf("got %q, want the top-level model, not a profile's", got)
+	}
+	if got := codexModel(RunOptions{NoTools: true}); got != "" {
+		t.Fatalf("a no-tools run ignores the user config, so its model is unknown: got %q", got)
+	}
+}
+
+func TestCodexConfigModel_IgnoresSectionsAndMissingKeys(t *testing.T) {
+	if got := codexConfigModel("[profiles.x]\nmodel = \"gpt-reserve\"\n"); got != "" {
+		t.Fatalf("got %q", got)
+	}
+	if got := codexConfigModel(""); got != "" {
+		t.Fatalf("got %q", got)
 	}
 }
 

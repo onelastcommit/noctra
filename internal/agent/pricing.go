@@ -31,13 +31,23 @@ var modelPriceTable = []modelPriceEntry{
 var fallbackModelPrices = ModelPrices{InputPerMTok: 3, OutputPerMTok: 15, CacheWritePerMTok: 3.75, CacheReadPerMTok: 0.30}
 
 func PricesForModel(model string) ModelPrices {
-	lowered := strings.ToLower(model)
-	for _, entry := range modelPriceTable {
-		if strings.Contains(lowered, entry.match) {
-			return entry.prices
-		}
+	if prices, ok := knownPrices(model); ok {
+		return prices
 	}
 	return fallbackModelPrices
+}
+
+func knownPrices(model string) (ModelPrices, bool) {
+	lowered := strings.ToLower(model)
+	if lowered == "" {
+		return ModelPrices{}, false
+	}
+	for _, entry := range modelPriceTable {
+		if strings.Contains(lowered, entry.match) {
+			return entry.prices, true
+		}
+	}
+	return ModelPrices{}, false
 }
 
 func (p ModelPrices) Estimate(inputTokens, outputTokens, cacheWriteTokens, cacheReadTokens int64) float64 {

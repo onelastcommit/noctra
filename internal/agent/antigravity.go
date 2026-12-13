@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"regexp"
+	"strconv"
 )
 
 type antigravityBackend struct{}
@@ -15,8 +16,8 @@ func (antigravityBackend) CoAuthor() string { return "Antigravity <noreply@googl
 
 func (b antigravityBackend) Run(ctx context.Context, opts RunOptions) (Usage, error) {
 	defer stageSkills(opts)()
-	out, err := runCLI(ctx, b.CLI(), antigravityArgs(opts), nil, opts, &antigravityParser{})
-	return ParseUsage(out), err
+	usage, _, err := runCLI(ctx, b.CLI(), antigravityArgs(opts), nil, opts, &antigravityParser{})
+	return usage, err
 }
 
 func antigravityArgs(opts RunOptions) []string {
@@ -40,11 +41,23 @@ type antigravityEvent struct {
 		ToolInfo  struct {
 			Parameters json.RawMessage `json:"parameters"`
 		} `json:"tool_info"`
+		Usage *antigravityUsage `json:"usage"`
 	} `json:"step_update"`
 	Result *struct {
-		Status   string `json:"status"`
-		Response string `json:"response"`
+		Status   string            `json:"status"`
+		Response string            `json:"response"`
+		Usage    *antigravityUsage `json:"usage"`
 	} `json:"result"`
+}
+
+type antigravityUsage struct {
+	InputTokens     int64 `json:"input_tokens"`
+	OutputTokens    int64 `json:"output_tokens"`
+	CacheReadTokens int64 `json:"cache_read_tokens"`
+}
+
+func (u antigravityUsage) count() tokenCount {
+	return tokenCount{Input: u.InputTokens, CacheRead: u.CacheReadTokens, Output: u.OutputTokens}
 }
 
 type antigravityParser struct {
@@ -56,7 +69,7 @@ type antigravityParser struct {
 	diag       streamTail
 }
 
-func (p *antigravityParser) feed(line []byte) string {
+func (p *antigravityParser) feed(line []byte, meter *usageMeter) string {
 	var ev antigravityEvent
 	if json.Unmarshal(line, &ev) != nil {
 		p.diag.add(line)
@@ -65,9 +78,15 @@ func (p *antigravityParser) feed(line []byte) string {
 	switch ev.Event {
 	case "init":
 	case "step_update":
+		if u := ev.StepUpdate.Usage; u != nil {
+			meter.call(strconv.Itoa(ev.StepUpdate.StepIndex), "", u.count())
+		}
 		return p.step(ev, line)
 	case "result":
 		if ev.Result != nil {
+			if u := ev.Result.Usage; u != nil {
+				meter.final(u.count(), 0, "")
+			}
 			p.result, p.haveResult = ev.Result.Response, true
 			if ev.Result.Status != "SUCCESS" {
 				p.diag.add(line)
