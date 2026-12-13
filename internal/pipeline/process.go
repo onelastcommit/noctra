@@ -184,8 +184,8 @@ func (p *Pipeline) process(ctx context.Context, issue source.Ticket) {
 		logger.Warn("timed out", "timeout", p.cfg.AgentTimeout)
 		p.bumpFailed(id)
 		p.ticketBackToTrigger(ctx, issue, fmt.Sprintf(
-			"⏰ **Noctra: Agent timed out**\n\nClaude timed out after %s working on this ticket.\n\nThe ticket may be too complex for a single session. Consider breaking it into smaller tasks.\n\nTicket moved back to **%s**.",
-			p.cfg.AgentTimeout, p.cfg.TriggerState))
+			"⏰ **Noctra: Agent timed out**\n\n%s timed out after %s working on this ticket.\n\nThe ticket may be too complex for a single session. Consider breaking it into smaller tasks.\n\nTicket moved back to **%s**.",
+			backend.Label(), p.cfg.AgentTimeout, p.cfg.TriggerState))
 		p.notifier.Send(ctx, fmt.Sprintf("⏰ *%s* — %s\nTimed out after %s. Moving back to %s.",
 			id, notify.EscapeMarkdown(issue.Title), p.cfg.AgentTimeout, notify.EscapeMarkdown(p.cfg.TriggerState)))
 		p.finishRun(run, "failed")

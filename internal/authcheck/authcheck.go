@@ -91,6 +91,12 @@ func AgentCLI(backend, label string, run Exec, getenv func(string) string) Check
 			return Result{OK: true}
 		case "copilot":
 			return copilotStatus(ctx, run, getenv)
+		case "antigravity":
+			out, err := run(ctx, "agy", "login", "--status")
+			if err != nil {
+				return Result{Detail: firstLine(out, err), Fix: "run `agy login` on the host (`agy login --no-browser` over SSH)"}
+			}
+			return Result{OK: true}
 		default:
 			return Result{Skipped: true, Detail: "no non-interactive auth status command; failures surface when a run starts"}
 		}

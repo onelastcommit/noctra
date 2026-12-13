@@ -46,7 +46,7 @@ It can also give the agent curated **plugins** (TDD, debugging, design craft…)
 ```bash
 curl -fsSL https://raw.githubusercontent.com/onelastcommit/noctra/main/scripts/install.sh | sh
 
-claude              # authenticate your agent once (or: codex login / gh auth login / agy)
+claude              # authenticate your agent once (or: codex login / gh auth login / agy login)
 gh auth login       # GitHub access for PRs
 noctra setup        # interactive: backend, Linear key, options → writes .env
 noctra doctor       # check everything is wired up

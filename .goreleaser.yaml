@@ -97,8 +97,9 @@ homebrew_casks:
       email: noctra-bot@users.noreply.github.com
     homepage: https://getnoctra.dev
     description: >-
-      Autonomous Linear-to-PR agent — polls Linear for tickets, implements
-      them with Claude Code or OpenAI Codex, and creates pull requests.
+      Autonomous ticket-to-PR agent. Picks up tickets from Linear, Jira or
+      GitHub Issues, implements them with Claude Code, OpenAI Codex, GitHub
+      Copilot or Google Antigravity, and opens pull requests.
     # The release binaries are unsigned, so macOS quarantines them after a cask
     # download and Gatekeeper blocks the first run. Strip the quarantine xattr
     # on install so `noctra` runs straight away.

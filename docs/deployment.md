@@ -15,7 +15,7 @@ Prebuilt archives for linux amd64/arm64/armv7 and macOS amd64/arm64 are on the [
 
 ## Docker
 
-The GHCR image ships `git`, `gh` and the `claude`, `codex` and `copilot` agent CLIs (not Antigravity's `agy`).
+The GHCR image ships `git`, `gh` and the `claude`, `codex` and `copilot` agent CLIs. Antigravity's `agy` isn't included: it's a large native binary distributed outside npm, and it signs in through a Google browser flow. For `AGENT_BACKEND=antigravity`, install Noctra on the host instead.
 
 ```bash
 cp .env.example .env    # fill in LINEAR_API_KEY, AGENT_BACKEND, agent + GitHub keys
