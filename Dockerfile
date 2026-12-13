@@ -50,8 +50,10 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends gh \
  && rm -rf /var/lib/apt/lists/*
 
-# Bundle ALL coding-agent backends so AGENT_BACKEND=claude|codex|copilot works
-# out of the box. The GitHub Copilot CLI is the standalone agentic CLI
+# Bundle the npm-distributed agent backends so AGENT_BACKEND=claude|codex|copilot
+# works out of the box. Antigravity's `agy` is left out: it ships as a ~280 MB
+# native binary outside npm and signs in through a Google browser flow, so run
+# Noctra on the host for AGENT_BACKEND=antigravity. The GitHub Copilot CLI is the standalone agentic CLI
 # (@github/copilot, binary `copilot`) — NOT the `gh copilot` suggest/explain
 # extension, which can't edit files or take `--allow-all-tools -p`. Auth is
 # provided at runtime via ANTHROPIC_API_KEY / OPENAI_API_KEY / GH_TOKEN

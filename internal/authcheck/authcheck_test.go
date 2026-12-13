@@ -94,9 +94,15 @@ func TestAgentCLI_Copilot(t *testing.T) {
 	}
 }
 
-func TestAgentCLI_AntigravityIsSkipped(t *testing.T) {
-	if r := runOne(AgentCLI("antigravity", "Antigravity", fakeExec{}.run, noEnv)); !r.Skipped {
-		t.Fatalf("want Skipped, got %+v", r)
+func TestAgentCLI_Antigravity(t *testing.T) {
+	out := fakeExec{"agy login --status": {"Error: not signed in; run 'agy login' to sign in\n", errors.New("exit status 1")}}
+	r := runOne(AgentCLI("antigravity", "Antigravity", out.run, noEnv))
+	if r.OK || r.Skipped || !strings.Contains(r.Detail, "not signed in") || !strings.Contains(r.Fix, "agy login") {
+		t.Fatalf("want a failure carrying agy's message, got %+v", r)
+	}
+	in := fakeExec{"agy login --status": {"Signed in as someone (Google OAuth).\n", nil}}
+	if r := runOne(AgentCLI("antigravity", "Antigravity", in.run, noEnv)); !r.OK {
+		t.Fatalf("signed in should pass, got %+v", r)
 	}
 }
 

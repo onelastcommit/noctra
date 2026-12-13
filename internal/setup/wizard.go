@@ -607,7 +607,7 @@ func (w *wizard) chooseEngine(existing string) string {
 	fmt.Println("  1) Claude Code        (claude CLI)")
 	fmt.Println("  2) OpenAI Codex       (codex CLI — run `codex login` once on the host)")
 	fmt.Println("  3) GitHub Copilot     (copilot CLI, needs a Copilot plan and signs in via `gh`)")
-	fmt.Println("  4) Google Antigravity (agy CLI — run `agy` once on the host to log in)")
+	fmt.Println("  4) Google Antigravity (agy CLI — run `agy login` on the host)")
 	fallback := "1"
 	switch {
 	case strings.EqualFold(existing, "codex"):

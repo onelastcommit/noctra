@@ -119,7 +119,7 @@ cat <<EOF
 Next steps:
   1. Authenticate the tools Noctra drives:
        gh auth login
-       claude   (or: codex login)
+       claude   (or: codex login / gh auth login / agy login)
   2. Configure Noctra:
        noctra setup
   3. Run it as a background service (systemd hosts):

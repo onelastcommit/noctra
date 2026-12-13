@@ -41,7 +41,7 @@ func LoginHint(backendName string) string {
 	case "copilot":
 		return "run `gh auth login` (OAuth web flow, not a classic PAT) or set COPILOT_GITHUB_TOKEN"
 	case "antigravity":
-		return "run `agy` once on the host to log in again"
+		return "run `agy login` on the host to log in again"
 	default:
 		return "run `claude auth login` on the host (or set ANTHROPIC_API_KEY)"
 	}

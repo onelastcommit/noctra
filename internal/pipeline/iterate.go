@@ -321,7 +321,7 @@ func (p *Pipeline) iteratePR(ctx context.Context, ch watch.PRChanges, identifier
 			} else if errors.Is(err, github.ErrNotActionsRun) {
 				logger.Debug("skipping log fetch for non-Actions check", "check", chk.CheckName())
 			} else {
-				logger.Warn("could not fetch CI logs — Claude will reproduce locally", "check", chk.CheckName(), "err", err)
+				logger.Warn("could not fetch CI logs; the agent will reproduce the failure locally", "check", chk.CheckName(), "err", err)
 			}
 			ciItems = append(ciItems, item)
 		}

@@ -54,7 +54,7 @@ func (p authProbe) detect(ctx context.Context, backend string) agentAuth {
 	case "copilot":
 		return p.copilot()
 	case "antigravity":
-		return p.antigravity()
+		return p.antigravity(ctx)
 	default:
 		return agentAuth{authUnknown, "unrecognised backend " + backend}
 	}
@@ -117,7 +117,7 @@ func (p authProbe) copilot() agentAuth {
 	return agentAuth{authSubscription, "Copilot plan, gh login"}
 }
 
-func (p authProbe) antigravity() agentAuth {
+func (p authProbe) antigravity(ctx context.Context) agentAuth {
 	var settings struct {
 		ModelProvider string `json:"modelProvider"`
 	}
@@ -127,5 +127,12 @@ func (p authProbe) antigravity() agentAuth {
 	if settings.ModelProvider == "gemini" && p.getenv("GEMINI_API_KEY") != "" {
 		return agentAuth{authAPIKey, "GEMINI_API_KEY"}
 	}
-	return agentAuth{authUnknown, "agy has no non-interactive auth status"}
+	out, err := p.run(ctx, "agy", "login", "--status")
+	if err != nil {
+		return agentAuth{authUnknown, "not signed in: run `agy login`"}
+	}
+	if strings.Contains(strings.ToLower(out), "google") {
+		return agentAuth{authSubscription, "Google account"}
+	}
+	return agentAuth{authUnknown, "signed in, method not reported"}
 }

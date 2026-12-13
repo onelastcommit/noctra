@@ -159,6 +159,13 @@ func TestDetectAgentAuth(t *testing.T) {
 			files:   map[string]string{agySettings: `{"modelProvider":"gemini"}`},
 			method:  authUnknown,
 		},
+		{
+			name:    "antigravity google login",
+			backend: "antigravity",
+			outputs: map[string]string{"agy": "Signed in as someone (Google OAuth).\n"},
+			method:  authSubscription,
+			source:  "Google account",
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

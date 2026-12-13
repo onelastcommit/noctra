@@ -45,8 +45,9 @@ Every name Noctra writes is read back later by something else: a branch name by 
 | Backend | Where the model comes from |
 |---|---|
 | Claude Code | `modelUsage` in the run's JSON result, taking the costliest model since smaller ones handle sub-tasks. In the streaming path (token-capped runs) an aborted run never gets a result, so it falls back to the assistant messages seen, weighted by output tokens. |
-| Codex | The session header line `model: <id>` that `codex exec` prints before the transcript (`codexModel`). |
-| Copilot, Antigravity | Not read yet. Both accept `--model`, but neither output format has been checked against a real run, so their label stays bare. |
+| Codex | `codex exec --json` prints no model, so `codexModel` takes `CODEX_MODEL`, else the top-level `model` in `$CODEX_HOME/config.toml`. |
+| Copilot | The `model` on each `assistant.usage` event. |
+| Antigravity | Its stream names no model (checked on `agy` 1.5.30: `init`, `step_update` and `result` carry none, and `settings.json` holds no default). The label comes from `ANTIGRAVITY_MODEL` through the meter's requested-model fallback, and stays bare without it. |
 
 Parse a backend's model only from output you have captured from a real run. A guessed format fails silently and shows nothing or the wrong model.
 
