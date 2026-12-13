@@ -591,3 +591,24 @@ func TestGetPR_OtherErrorsStillFail(t *testing.T) {
 		t.Error("GetPR should fail when gh fails for a reason other than CI access")
 	}
 }
+
+func TestListNoctraPRsAsksForMoreThanTheDefaultPage(t *testing.T) {
+	dir := t.TempDir()
+	argsFile := filepath.Join(dir, "args")
+	gh := filepath.Join(dir, "gh")
+	if err := os.WriteFile(gh, []byte("#!/bin/sh\necho \"$@\" > '"+argsFile+"'\necho '[]'\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+
+	if _, err := New().ListNoctraPRs(context.Background(), []string{"me/repo"}); err != nil {
+		t.Fatalf("ListNoctraPRs: %v", err)
+	}
+	args, err := os.ReadFile(argsFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(args), "--limit 1000") {
+		t.Fatalf("gh pr list defaults to 30 results, so busy repos lose PRs; args = %q", args)
+	}
+}
