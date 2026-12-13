@@ -183,9 +183,11 @@ func (p *Pipeline) process(ctx context.Context, issue source.Ticket) {
 		p.chargeUsage(usage, "ticket", id, "", backend)
 		logger.Warn("timed out", "timeout", p.cfg.AgentTimeout)
 		p.bumpFailed(id)
+		salvaged := p.salvageTicketWork(ctx, ticketSalvage{issue: issue, resolved: resolved, worktree: wt, backend: backend, usage: usage, reason: "timed out", logger: logger})
+		run.PRURL = salvaged
 		p.ticketBackToTrigger(ctx, issue, fmt.Sprintf(
-			"⏰ **Noctra: Agent timed out**\n\nClaude timed out after %s working on this ticket.\n\nThe ticket may be too complex for a single session. Consider breaking it into smaller tasks.\n\nTicket moved back to **%s**.",
-			p.cfg.AgentTimeout, p.cfg.TriggerState))
+			"⏰ **Noctra: Agent timed out**\n\nClaude timed out after %s working on this ticket.%s\n\nThe ticket may be too complex for a single session. Consider breaking it into smaller tasks.\n\nTicket moved back to **%s**.",
+			p.cfg.AgentTimeout, salvageNote(salvaged), p.cfg.TriggerState))
 		p.notifier.Send(ctx, fmt.Sprintf("⏰ *%s* — %s\nTimed out after %s. Moving back to %s.",
 			id, notify.EscapeMarkdown(issue.Title), p.cfg.AgentTimeout, notify.EscapeMarkdown(p.cfg.TriggerState)))
 		p.finishRun(run, "failed")
@@ -198,9 +200,11 @@ func (p *Pipeline) process(ctx context.Context, issue source.Ticket) {
 		logger.Warn("aborted: per-run token ceiling reached",
 			"max_tokens", p.cfg.AgentMaxTokens, "tokens", usage.TotalTokens)
 		p.bumpFailed(id)
+		salvaged := p.salvageTicketWork(ctx, ticketSalvage{issue: issue, resolved: resolved, worktree: wt, backend: backend, usage: usage, reason: "hit the per-run token ceiling", logger: logger})
+		run.PRURL = salvaged
 		p.ticketBackToTrigger(ctx, issue, fmt.Sprintf(
-			"🧯 **Noctra: Per-run token ceiling reached**\n\nThe agent used ~%d tokens on this ticket and was stopped at the `AGENT_MAX_TOKENS` ceiling (%d) before finishing.\n\nThe ticket may be too broad for one session. Consider narrowing its scope.\n\nTicket moved back to **%s**.",
-			usage.TotalTokens, p.cfg.AgentMaxTokens, p.cfg.TriggerState))
+			"🧯 **Noctra: Per-run token ceiling reached**\n\nThe agent used ~%d tokens on this ticket and was stopped at the `AGENT_MAX_TOKENS` ceiling (%d) before finishing.%s\n\nThe ticket may be too broad for one session. Consider narrowing its scope.\n\nTicket moved back to **%s**.",
+			usage.TotalTokens, p.cfg.AgentMaxTokens, salvageNote(salvaged), p.cfg.TriggerState))
 		p.notifier.Send(ctx, fmt.Sprintf("🧯 *%s* — %s\nStopped at token ceiling (%d). Moving back to %s.",
 			id, notify.EscapeMarkdown(issue.Title), p.cfg.AgentMaxTokens, notify.EscapeMarkdown(p.cfg.TriggerState)))
 		p.finishRun(run, "failed")
@@ -521,7 +525,7 @@ func (p *Pipeline) process(ctx context.Context, issue source.Ticket) {
 		"## %s: %s\n\n**Ticket:** %s\n\n## What was implemented\n\n%s\n\n---\n\n*Implemented by [Noctra](https://github.com/onelastcommit/noctra) 🦉 using %s*\n%s",
 		id, issue.Title, issue.URL, summary, runner, github.NoctraPRBodyMarker)
 
-	prURL, err := ghCreatePR(ctx, resolved.Path,
+	prURL, err := ghPublishPR(ctx, resolved.Path,
 		prTitle,
 		prBody, resolved.MainBranch, wt.Branch)
 	if err != nil {
