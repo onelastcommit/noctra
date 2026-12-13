@@ -60,10 +60,12 @@ func New(name string) (Backend, error) {
 
 func runCLI(ctx context.Context, bin string, args, env []string, opts RunOptions, parser streamParser) (Usage, error) {
 	runCtx, cancel := context.WithCancel(ctx)
-	if opts.Timeout > 0 {
-		runCtx, cancel = context.WithTimeout(ctx, opts.Timeout)
-	}
 	defer cancel()
+	if opts.Timeout > 0 {
+		var cancelTimeout context.CancelFunc
+		runCtx, cancelTimeout = context.WithTimeout(runCtx, opts.Timeout)
+		defer cancelTimeout()
+	}
 
 	logF, err := openRunLog(ctx, opts)
 	if err != nil {
