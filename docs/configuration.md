@@ -57,10 +57,10 @@ Each plugin is pinned to an exact upstream commit. `noctra setup` downloads your
 
 | Variable | Default | |
 |----------|---------|---|
-| `MAX_DAILY_TOKENS` / `MAX_DAILY_USD` | `0` (off) | Pause new dispatches for the rest of the UTC day once reached |
+| `MAX_DAILY_TOKENS` / `MAX_DAILY_USD` | `0` (off) | Pause new dispatches for the rest of the UTC day once reached. Claude tokens leave out cache reads; the USD figure includes them |
 | `MAX_DISPATCHES` | `40` | Dispatches per UTC day |
 | `AGENT_TIMEOUT_MINUTES` | `45` | Wall-clock limit per run |
-| `AGENT_MAX_TOKENS` | `0` (off) | Abort a single Claude run past this many tokens |
+| `AGENT_MAX_TOKENS` | `0` (off) | Abort a single Claude run past this many tokens (input, cache writes and output; sweeps default to 500,000) |
 | `MAX_RETRIES` | `3` | Attempts per ticket |
 
 The daily caps are worth setting on a subscription login too: sweeps and Agent Teams can use a plan heavily, and that usage counts against your plan's limits.

@@ -113,3 +113,49 @@ func TestCodexModel_ReadsTheSessionHeader(t *testing.T) {
 		t.Fatal("missing header must give no model")
 	}
 }
+
+func TestRunStream_CountsAMessageSplitAcrossEventsOnce(t *testing.T) {
+	opts := fakeClaude(t, `{"type":"assistant","message":{"id":"msg_1","model":"claude-opus-5-5","content":[{"type":"thinking"}],"usage":{"input_tokens":2,"output_tokens":8,"cache_creation_input_tokens":400}}}
+{"type":"assistant","message":{"id":"msg_1","model":"claude-opus-5-5","content":[{"type":"tool_use","name":"Read","input":{}}],"usage":{"input_tokens":2,"output_tokens":8,"cache_creation_input_tokens":400}}}
+{"type":"assistant","message":{"id":"msg_2","model":"claude-opus-5-5","content":[{"type":"text"}],"usage":{"input_tokens":2,"output_tokens":5,"cache_creation_input_tokens":100}}}
+`)
+	opts.MaxTokens = 600
+	usage, err := claudeBackend{}.Run(context.Background(), opts)
+	if err != nil {
+		t.Fatalf("a run of 517 tokens hit a 600 ceiling: %v", err)
+	}
+	if usage.TotalTokens != 517 {
+		t.Fatalf("TotalTokens = %d, want 517", usage.TotalTokens)
+	}
+}
+
+func TestRunStream_CacheReadsCostButDoNotCountTowardTheCeiling(t *testing.T) {
+	opts := fakeClaude(t, `{"type":"assistant","message":{"id":"msg_1","model":"claude-opus-5-5","usage":{"input_tokens":10,"output_tokens":10,"cache_read_input_tokens":5000000}}}
+`)
+	opts.MaxTokens = 1000
+	usage, err := claudeBackend{}.Run(context.Background(), opts)
+	if err != nil {
+		t.Fatalf("cache reads tripped the ceiling: %v", err)
+	}
+	if usage.TotalTokens != 20 {
+		t.Fatalf("TotalTokens = %d, want 20", usage.TotalTokens)
+	}
+	if usage.CostUSD < 1 {
+		t.Fatalf("CostUSD = %v, want the 5M cache reads priced in", usage.CostUSD)
+	}
+}
+
+func TestRunStream_ResultTotalLeavesOutCacheReads(t *testing.T) {
+	opts := fakeClaude(t, `{"type":"result","result":"ok","total_cost_usd":0.5,"usage":{"input_tokens":8,"output_tokens":748,"cache_creation_input_tokens":50369,"cache_read_input_tokens":149225}}
+`)
+	usage, err := claudeBackend{}.Run(context.Background(), opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if usage.InputTokens != 50377 || usage.OutputTokens != 748 || usage.TotalTokens != 51125 {
+		t.Fatalf("usage = %+v, want input 50377, output 748, total 51125", usage)
+	}
+	if usage.CostUSD != 0.5 {
+		t.Fatalf("CostUSD = %v, want the CLI's own 0.5", usage.CostUSD)
+	}
+}

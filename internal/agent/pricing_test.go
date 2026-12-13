@@ -49,19 +49,19 @@ func TestClaudeUsageAddAndConvert(t *testing.T) {
 	cum.add(claudeUsage{InputTokens: 10, OutputTokens: 5, CacheCreationInputTokens: 2, CacheReadInputTokens: 100})
 	cum.add(claudeUsage{InputTokens: 1, OutputTokens: 2, CacheCreationInputTokens: 3, CacheReadInputTokens: 4})
 
-	if cum.total() != 127 {
-		t.Fatalf("total = %d, want 127", cum.total())
+	if cum.total() != 23 {
+		t.Fatalf("total = %d, want 23", cum.total())
 	}
 
 	u := cum.toUsage("claude-sonnet-5")
-	if u.TotalTokens != 127 {
-		t.Errorf("TotalTokens = %d, want 127", u.TotalTokens)
+	if u.TotalTokens != 23 {
+		t.Errorf("TotalTokens = %d, want 23", u.TotalTokens)
 	}
 	if u.OutputTokens != 7 {
 		t.Errorf("OutputTokens = %d, want 7", u.OutputTokens)
 	}
-	if u.InputTokens != 120 {
-		t.Errorf("InputTokens = %d, want 120", u.InputTokens)
+	if u.InputTokens != 16 {
+		t.Errorf("InputTokens = %d, want 16", u.InputTokens)
 	}
 	if u.CostUSD <= 0 {
 		t.Errorf("CostUSD = %v, want a positive estimate", u.CostUSD)

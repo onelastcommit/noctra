@@ -64,6 +64,7 @@ type claudeStreamEvent struct {
 		Status string `json:"status"`
 	} `json:"rate_limit_info"`
 	Message struct {
+		ID      string      `json:"id"`
 		Model   string      `json:"model"`
 		Usage   claudeUsage `json:"usage"`
 		Content []struct {
@@ -81,8 +82,12 @@ type claudeUsage struct {
 	CacheReadInputTokens     int64 `json:"cache_read_input_tokens"`
 }
 
+func (u claudeUsage) freshInput() int64 {
+	return u.InputTokens + u.CacheCreationInputTokens
+}
+
 func (u claudeUsage) total() int64 {
-	return u.InputTokens + u.OutputTokens + u.CacheCreationInputTokens + u.CacheReadInputTokens
+	return u.freshInput() + u.OutputTokens
 }
 
 func (u *claudeUsage) add(other claudeUsage) {
@@ -92,15 +97,41 @@ func (u *claudeUsage) add(other claudeUsage) {
 	u.CacheReadInputTokens += other.CacheReadInputTokens
 }
 
+func (u claudeUsage) minus(other claudeUsage) claudeUsage {
+	return claudeUsage{
+		InputTokens:              u.InputTokens - other.InputTokens,
+		OutputTokens:             u.OutputTokens - other.OutputTokens,
+		CacheCreationInputTokens: u.CacheCreationInputTokens - other.CacheCreationInputTokens,
+		CacheReadInputTokens:     u.CacheReadInputTokens - other.CacheReadInputTokens,
+	}
+}
+
 func (u claudeUsage) toUsage(model string) Usage {
-	billedInput := u.InputTokens + u.CacheCreationInputTokens + u.CacheReadInputTokens
 	return Usage{
-		InputTokens:  billedInput,
+		InputTokens:  u.freshInput(),
 		OutputTokens: u.OutputTokens,
 		TotalTokens:  u.total(),
 		CostUSD: PricesForModel(model).Estimate(
 			u.InputTokens, u.OutputTokens, u.CacheCreationInputTokens, u.CacheReadInputTokens),
 	}
+}
+
+type messageUsage struct {
+	cum       claudeUsage
+	byMessage map[string]claudeUsage
+}
+
+func (m *messageUsage) record(id string, u claudeUsage) claudeUsage {
+	delta := u
+	if id != "" {
+		if m.byMessage == nil {
+			m.byMessage = map[string]claudeUsage{}
+		}
+		delta = u.minus(m.byMessage[id])
+		m.byMessage[id] = u
+	}
+	m.cum.add(delta)
+	return delta
 }
 
 type streamTail struct {
@@ -183,7 +214,7 @@ func (b claudeBackend) runStream(ctx context.Context, opts RunOptions, env []str
 	var (
 		final     Usage
 		result    string
-		cumUsage  claudeUsage
+		streamed  messageUsage
 		cumTokens int64
 		model     string
 		seen      = map[string]modelShare{}
@@ -205,24 +236,23 @@ func (b claudeBackend) runStream(ctx context.Context, opts RunOptions, env []str
 							fmt.Fprintln(logF, toolCallLine(c.Name, c.Input))
 						}
 					}
+					delta := streamed.record(ev.Message.ID, ev.Message.Usage)
 					if ev.Message.Model != "" {
 						model = ev.Message.Model
 						share := seen[model]
-						share.OutputTokens += ev.Message.Usage.OutputTokens
+						share.OutputTokens += delta.OutputTokens
 						seen[model] = share
 					}
-					cumUsage.add(ev.Message.Usage)
-					cumTokens = cumUsage.total()
+					cumTokens = streamed.cum.total()
 					if !aborted && opts.MaxTokens > 0 && cumTokens >= opts.MaxTokens {
 						aborted = true
 						cancel()
 					}
 				case "result":
-					in := ev.Usage.InputTokens + ev.Usage.CacheCreationInputTokens + ev.Usage.CacheReadInputTokens
 					final = Usage{
-						InputTokens:  in,
+						InputTokens:  ev.Usage.freshInput(),
 						OutputTokens: ev.Usage.OutputTokens,
-						TotalTokens:  in + ev.Usage.OutputTokens,
+						TotalTokens:  ev.Usage.total(),
 						CostUSD:      ev.TotalCostUSD,
 						Model:        primaryModel(ev.ModelUsage),
 					}
@@ -248,10 +278,11 @@ func (b claudeBackend) runStream(ctx context.Context, opts RunOptions, env []str
 	}
 	writeRunTrailer(logF, diagnostics+stderr.String(), result)
 
-	if final.TotalTokens == 0 && cumTokens > 0 {
-		final = cumUsage.toUsage(model)
-	} else if final.CostUSD == 0 && cumTokens > 0 {
-		final.CostUSD = cumUsage.toUsage(model).CostUSD
+	streamedAny := streamed.cum != claudeUsage{}
+	if final.TotalTokens == 0 && streamedAny {
+		final = streamed.cum.toUsage(model)
+	} else if final.CostUSD == 0 && streamedAny {
+		final.CostUSD = streamed.cum.toUsage(model).CostUSD
 	}
 	if final.Model == "" {
 		final.Model = primaryModel(seen)
