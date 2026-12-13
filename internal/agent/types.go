@@ -24,7 +24,6 @@ type Backend interface {
 	CLI() string
 	CoAuthor() string
 	Run(ctx context.Context, opts RunOptions) (Usage, error)
-	HasRateLimit(output string) bool
 }
 
 type FindingReply struct {

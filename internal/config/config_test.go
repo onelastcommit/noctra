@@ -25,7 +25,7 @@ var noctraEnvKeys = []string{
 	"MAX_CONCURRENT", "POLL_INTERVAL", "USE_AGENT_TEAMS",
 	"MAX_DISPATCHES", "MAX_RETRIES", "AGENT_TIMEOUT_MINUTES",
 	"TELEGRAM_ENABLED", "TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID", "TELEGRAM_VERBOSE", "VERBOSE_NOTIFICATIONS",
-	"GEMINI_MODE", "GEMINI_API_KEY", "GEMINI_MODEL", "MAX_REVIEW_RETRIES",
+	"GEMINI_MODE", "GEMINI_API_KEY", "GEMINI_MODEL", "MAX_REVIEW_RETRIES", "REVIEW_BACKEND", "REVIEW_MODEL",
 	"REPOS_BASE", "WORKTREE_BASE", "LOG_DIR",
 	"AUTO_ITERATE_PRS", "PR_TRIAGE", "MAX_PR_ITERATIONS", "PR_POLL_INTERVAL",
 	"TRUSTED_REVIEWERS", "STATE_DB", "STATE_FILE",
@@ -1132,6 +1132,47 @@ CODEX_MODEL=" gpt-5.5 "
 	for backend, want := range map[string]string{"claude": "claude-sonnet-5-5", "codex": "gpt-5.5", "copilot": "", "antigravity": ""} {
 		if got := cfg.ModelFor(backend); got != want {
 			t.Errorf("ModelFor(%q) = %q, want %q", backend, got, want)
+		}
+	}
+}
+
+func TestLoad_LightModelsPerBackend(t *testing.T) {
+	isolateEnv(t)
+	dir := t.TempDir()
+	writeFile(t, filepath.Join(dir, ".env"), `
+LINEAR_API_KEY="lin_xyz"
+CODEX_LIGHT_MODEL=" gpt-5.6-luna "
+`)
+	cfg, err := Load(dir)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if got := cfg.LightModelFor("codex"); got != "gpt-5.6-luna" {
+		t.Errorf("LightModelFor(codex) = %q", got)
+	}
+	if got := cfg.LightModelFor("claude"); got != "" {
+		t.Errorf("LightModelFor(claude) = %q, want empty so the built-in default applies", got)
+	}
+}
+
+func TestValidate_ReviewBackend(t *testing.T) {
+	cases := map[string]string{
+		"":            "",
+		"gemini":      "",
+		"claude":      "",
+		"codex":       "",
+		"copilot":     "",
+		"antigravity": "REVIEW_BACKEND=antigravity is not supported",
+		"gpt":         "REVIEW_BACKEND must be",
+	}
+	for backend, wantErr := range cases {
+		cfg := &Config{ReviewBackend: backend}
+		err := strings.Join(cfg.reviewBackendErrors(), "\n")
+		if wantErr == "" && err != "" {
+			t.Errorf("REVIEW_BACKEND=%q: unexpected error %q", backend, err)
+		}
+		if wantErr != "" && !strings.Contains(err, wantErr) {
+			t.Errorf("REVIEW_BACKEND=%q: error %q, want %q", backend, err, wantErr)
 		}
 	}
 }

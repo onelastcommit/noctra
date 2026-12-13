@@ -11,19 +11,19 @@ const (
 	TriageEndMarker   = "===END NOCTRA TRIAGE==="
 )
 
-var triageModels = map[string]string{
+var defaultLightModels = map[string]string{
 	"claude":  "haiku",
 	"codex":   "",
 	"copilot": "",
 }
 
-func TriageSupported(backend string) bool {
-	_, ok := triageModels[backend]
+func NoToolsSupported(backend string) bool {
+	_, ok := defaultLightModels[backend]
 	return ok
 }
 
-func TriageModel(backend string) string {
-	return triageModels[backend]
+func DefaultLightModel(backend string) string {
+	return defaultLightModels[backend]
 }
 
 func BuildTriagePrompt(in TriageInput) string {

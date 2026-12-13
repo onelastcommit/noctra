@@ -554,20 +554,20 @@ func (p *Pipeline) processSweepTask(ctx context.Context, job sweep.Job, identifi
 	reviewAttempts := 0
 
 	if p.review.Enabled() {
-		logger.Info("running gemini review gate")
+		logger.Info("running review gate")
 		for i := 0; i <= p.cfg.MaxReviewRetries; i++ {
 			reviewAttempts = i + 1
 			diff := boundedReviewDiff(gitDiff(ctx, wt.Path, "origin/"+job.MainBranch))
 			r, err := p.review.Review(ctx, job.Task.Name, job.Task.Description, diff)
 			if err != nil {
 				if errors.Is(err, review.ErrUnavailable) {
-					logger.Warn("gemini review gate skipped", "err", err)
+					logger.Warn("review gate skipped", "err", err)
 					reviewPassed = true
 					reviewSkipped = true
 					reviewBody = r.Body
 					break
 				}
-				logger.Warn("gemini review request failed", "err", err)
+				logger.Warn("review request failed", "err", err)
 				reviewPassed = false
 				reviewBody = err.Error()
 				break
@@ -576,16 +576,16 @@ func (p *Pipeline) processSweepTask(ctx context.Context, job sweep.Job, identifi
 			if r.Skipped {
 				reviewPassed = true
 				reviewSkipped = true
-				logger.Warn("gemini review gate skipped", "reason", r.Body)
+				logger.Warn("review gate skipped", "reason", r.Body)
 				break
 			}
 			if r.Passed {
 				reviewPassed = true
-				logger.Info("✅ gemini review passed")
+				logger.Info("✅ review passed")
 				break
 			}
 			reviewPassed = false
-			logger.Info("🔄 gemini flagged issues", "attempt", i+1, "of", p.cfg.MaxReviewRetries+1)
+			logger.Info("🔄 reviewer flagged issues", "attempt", i+1, "of", p.cfg.MaxReviewRetries+1)
 
 			if i < p.cfg.MaxReviewRetries {
 				fixPrompt := fmt.Sprintf(`A code reviewer found issues with your implementation. Please fix them.
@@ -644,7 +644,7 @@ func (p *Pipeline) processSweepTask(ctx context.Context, job sweep.Job, identifi
 			}
 		}
 		if !reviewPassed {
-			logger.Warn("gemini did not pass — creating PR with review comments attached",
+			logger.Warn("review did not pass — creating PR with review comments attached",
 				"attempts", reviewAttempts)
 		}
 
@@ -676,14 +676,14 @@ func (p *Pipeline) processSweepTask(ctx context.Context, job sweep.Job, identifi
 	reviewComment := ""
 	if p.review.Enabled() {
 		if reviewSkipped {
-			reviewComment = fmt.Sprintf("⚠️ **Multi-model review:** Skipped (Gemini `%s` via `%s`)\n\n%s",
-				p.review.Model, p.review.Mode, reviewBody)
+			reviewComment = fmt.Sprintf("⚠️ **Multi-model review:** Skipped (%s)\n\n%s",
+				p.review.Label(), reviewBody)
 		} else if reviewPassed {
-			reviewComment = fmt.Sprintf("✅ **Multi-model review:** Passed (Gemini `%s` via `%s`)",
-				p.review.Model, p.review.Mode)
+			reviewComment = fmt.Sprintf("✅ **Multi-model review:** Passed (%s)",
+				p.review.Label())
 		} else {
 			reviewComment = fmt.Sprintf(
-				"⚠️ **Multi-model review:** Did not pass after %d attempt(s). Please review before merging:\n\n<details>\n<summary>Gemini review comments</summary>\n\n```\n%s\n```\n\n</details>",
+				"⚠️ **Multi-model review:** Did not pass after %d attempt(s). Please review before merging:\n\n<details>\n<summary>Review comments</summary>\n\n```\n%s\n```\n\n</details>",
 				reviewAttempts, reviewBody)
 		}
 	}

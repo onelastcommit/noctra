@@ -28,7 +28,7 @@ func TestOffsetBefore_AndReadAfter_OnlyExposesNewContent(t *testing.T) {
 	if BlockedLine(tail) != "" {
 		t.Errorf("BLOCKED from old attempt should not be detected, got %q", BlockedLine(tail))
 	}
-	if (claudeBackend{}).HasRateLimit(tail) {
+	if HasRateLimit(tail) {
 		t.Errorf("rate-limit should not be detected in clean tail")
 	}
 }

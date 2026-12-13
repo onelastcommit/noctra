@@ -15,9 +15,14 @@ import (
 	"time"
 )
 
-const defaultMode = "api"
+const (
+	defaultMode = "api"
+	agentMode   = "agent"
+)
 
-var ErrUnavailable = errors.New("gemini review unavailable")
+var ErrUnavailable = errors.New("review unavailable")
+
+type AgentRunner func(ctx context.Context, prompt string) (string, error)
 
 type Finding struct {
 	Path     string `json:"path"`
@@ -60,6 +65,22 @@ type Gate struct {
 	Model    string
 	HTTP     *http.Client
 	Language string
+	Reviewer string
+	runAgent AgentRunner
+}
+
+func NewAgent(reviewer, model string, run AgentRunner) *Gate {
+	return &Gate{Mode: agentMode, Reviewer: reviewer, Model: model, runAgent: run}
+}
+
+func (g *Gate) Label() string {
+	if g.Mode != agentMode {
+		return fmt.Sprintf("Gemini `%s` via `%s`", g.Model, g.Mode)
+	}
+	if g.Model == "" {
+		return g.Reviewer
+	}
+	return fmt.Sprintf("%s `%s`", g.Reviewer, g.Model)
 }
 
 func (g *Gate) WithLanguage(section string) *Gate {
@@ -91,18 +112,53 @@ func (g *Gate) Enabled() bool {
 	if g == nil {
 		return false
 	}
+	if g.Mode == agentMode {
+		return g.runAgent != nil
+	}
 	return g.Mode == "cli" || g.APIKey != ""
 }
 
 func (g *Gate) Review(ctx context.Context, ticketTitle, ticketDescription, diff string) (Result, error) {
 	if !g.Enabled() {
-		return Result{Passed: true, Body: "PASS (Gemini not configured)"}, nil
+		return Result{Passed: true, Body: "PASS (no reviewer configured)"}, nil
 	}
 
-	if g.Mode == "cli" {
+	switch g.Mode {
+	case agentMode:
+		return g.reviewAgent(ctx, buildStructuredPrompt(ticketTitle, ticketDescription, diff)+g.Language)
+	case "cli":
 		return g.reviewCLI(ctx, buildPrompt(ticketTitle, ticketDescription, diff)+g.Language)
 	}
 	return g.reviewAPI(ctx, buildStructuredPrompt(ticketTitle, ticketDescription, diff)+g.Language, true)
+}
+
+func (g *Gate) reviewAgent(ctx context.Context, prompt string) (Result, error) {
+	text, err := g.runAgent(ctx, prompt)
+	if err != nil {
+		if ctx.Err() != nil {
+			return Result{}, ctx.Err()
+		}
+		body := fmt.Sprintf("%s review unavailable: %v", g.Reviewer, err)
+		return Result{Skipped: true, Passed: true, Body: body}, fmt.Errorf("%w: %s", ErrUnavailable, body)
+	}
+	if strings.TrimSpace(text) == "" {
+		body := g.Reviewer + " returned no review."
+		return Result{Skipped: true, Passed: true, Body: body}, fmt.Errorf("%w: %s", ErrUnavailable, body)
+	}
+	if r, ok := parseStructured(withoutCodeFence(text)); ok {
+		return r, nil
+	}
+	return parseResult(text), nil
+}
+
+var codeFenceRe = regexp.MustCompile("(?s)^```[a-zA-Z]*\\s*\\n(.*?)\\n?```$")
+
+func withoutCodeFence(text string) string {
+	text = strings.TrimSpace(text)
+	if m := codeFenceRe.FindStringSubmatch(text); m != nil {
+		return m[1]
+	}
+	return text
 }
 
 func buildPrompt(ticketTitle, ticketDescription, diff string) string {
@@ -413,7 +469,7 @@ Updated lessons list:`,
 
 func (g *Gate) SummarizeLessons(ctx context.Context, existingLessons, diff string) (string, error) {
 	if !g.Enabled() {
-		return "", errors.New("gemini not enabled")
+		return "", errors.New("no reviewer configured")
 	}
 
 	const capBytes = 60000
@@ -425,9 +481,14 @@ func (g *Gate) SummarizeLessons(ctx context.Context, existingLessons, diff strin
 
 	var result Result
 	var err error
-	if g.Mode == "cli" {
+	switch g.Mode {
+	case agentMode:
+		var text string
+		text, err = g.runAgent(ctx, prompt)
+		result.Body = text
+	case "cli":
 		result, err = g.reviewCLI(ctx, prompt)
-	} else {
+	default:
 		result, err = g.reviewAPI(ctx, prompt, false)
 	}
 	if err != nil {

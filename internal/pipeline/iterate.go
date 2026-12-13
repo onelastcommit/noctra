@@ -53,7 +53,7 @@ func (p *Pipeline) runWatcher(ctx context.Context, wg *sync.WaitGroup) {
 }
 
 func (p *Pipeline) prPollOnce(ctx context.Context, wg *sync.WaitGroup) {
-	lessons.ProcessMergedPRs(ctx, p.store, p.gh, p.resolver, p.review)
+	lessons.ProcessMergedPRs(ctx, p.store, p.gh, p.resolver, p.lessonsGate())
 
 	scanCtx, cancel := context.WithTimeout(ctx, 60*time.Second)
 	changes, err := p.watcher.Scan(scanCtx)
@@ -172,7 +172,7 @@ func feedbackItems(ch watch.PRChanges) []agent.FeedbackItem {
 const triageTimeout = 3 * time.Minute
 
 func (p *Pipeline) shouldTriage(ch watch.PRChanges, backend agent.Backend) bool {
-	return p.cfg.PRTriage && agent.TriageSupported(backend.Name()) && ch.CIFailure == nil && len(ch.Events) > 0
+	return p.cfg.PRTriage && agent.NoToolsSupported(backend.Name()) && ch.CIFailure == nil && len(ch.Events) > 0
 }
 
 func (p *Pipeline) triageFeedback(ctx context.Context, ch watch.PRChanges, identifier string, backend agent.Backend, items []agent.FeedbackItem) (agent.TriageVerdict, bool) {
@@ -194,7 +194,7 @@ func (p *Pipeline) triageFeedback(ctx context.Context, ch watch.PRChanges, ident
 		LogFile:   logFile,
 		Timeout:   triageTimeout,
 		MaxTokens: p.cfg.AgentMaxTokens,
-		Model:     agent.TriageModel(backend.Name()),
+		Model:     p.lightModel(backend),
 		NoTools:   true,
 	})
 	p.chargeUsage(usage, "triage", identifier, ch.PR.URL, backend)

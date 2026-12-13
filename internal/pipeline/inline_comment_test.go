@@ -23,7 +23,7 @@ func TestInlineCommentBody(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			f := review.Finding{Severity: tt.severity, Comment: "Guard against empty input."}
-			got := inlineCommentBody(f, "gemini-2.5-pro", "api")
+			got := inlineCommentBody(f, review.New("key", "gemini-2.5-pro").Label())
 
 			if !strings.HasPrefix(got, "> "+tt.wantAlert) {
 				t.Errorf("body should open with %q callout, got:\n%s", tt.wantAlert, got)
@@ -43,7 +43,7 @@ func TestInlineCommentBody(t *testing.T) {
 
 func TestInlineCommentBodyQuotesMultilineComment(t *testing.T) {
 	f := review.Finding{Severity: "high", Comment: "Line one.\nLine two."}
-	got := inlineCommentBody(f, "gemini-2.5-pro", "api")
+	got := inlineCommentBody(f, review.New("key", "gemini-2.5-pro").Label())
 	if !strings.Contains(got, "> Line one.\n> Line two.") {
 		t.Errorf("every comment line should be blockquoted, got:\n%s", got)
 	}

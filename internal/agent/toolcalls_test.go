@@ -39,15 +39,13 @@ func TestToolCallLine_TruncatesLongCommands(t *testing.T) {
 
 func TestFailureScanners_IgnoreToolLines(t *testing.T) {
 	output := "[tool] Bash: grep -rn \"rate limit\" src\n[tool] Grep: not logged in\nError: exit status 1\n"
-	for _, b := range []Backend{claudeBackend{}, codexBackend{}, copilotBackend{}, antigravityBackend{}} {
-		if b.HasRateLimit(output) {
-			t.Errorf("%s: a logged command mentioning rate limits must not count as a rate limit", b.Name())
-		}
+	if HasRateLimit(output) {
+		t.Error("a logged command mentioning rate limits must not count as a rate limit")
 	}
 	if line := AuthFailureLine(output); line != "" {
 		t.Errorf("a logged command must not count as an auth failure, got %q", line)
 	}
-	if !(claudeBackend{}).HasRateLimit(output + "API Error: rate limit exceeded\n") {
+	if !HasRateLimit(output + "API Error: rate limit exceeded\n") {
 		t.Error("a real rate-limit line must still be detected")
 	}
 }

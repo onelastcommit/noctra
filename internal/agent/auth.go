@@ -7,6 +7,12 @@ import (
 
 const authScanLines = 40
 
+var rateLimitRe = regexp.MustCompile(`(?i)rate.?limit|usage.?limit|quota|resource.?exhausted|exceeded.*limit|too many requests`)
+
+func HasRateLimit(output string) bool {
+	return rateLimitRe.MatchString(withoutToolLines(output))
+}
+
 var authFailureRe = regexp.MustCompile(`(?i)not logged in|please run /login|invalid api key|invalid x-api-key|authentication_error|oauth token (has )?expired|token (has )?expired|could not be refreshed|bad credentials|http 401|401 unauthori[sz]ed|no authentication information|not authenticated|authentication required|please (re-?)?log ?in|login required|session (has )?expired`)
 
 func AuthFailureLine(output string) string {

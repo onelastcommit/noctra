@@ -47,19 +47,19 @@ func TestExtractTriage(t *testing.T) {
 	}
 }
 
-func TestTriageModel(t *testing.T) {
-	if TriageModel("claude") != "haiku" {
-		t.Error("Claude triage should use the small model")
+func TestDefaultLightModel(t *testing.T) {
+	if DefaultLightModel("claude") != "haiku" {
+		t.Error("Claude should default to the small model")
 	}
-	if TriageModel("codex") != "" {
-		t.Error("backends without a known small model keep their default")
+	if DefaultLightModel("codex") != "" {
+		t.Error("backends without a stable small-model alias keep their default unless configured")
 	}
 	for _, b := range []string{"claude", "codex", "copilot"} {
-		if !TriageSupported(b) {
+		if !NoToolsSupported(b) {
 			t.Errorf("%s has a verified tool-less mode", b)
 		}
 	}
-	if TriageSupported("antigravity") {
+	if NoToolsSupported("antigravity") {
 		t.Error("antigravity's headless mode still allows read_url_content, so it must not triage")
 	}
 }

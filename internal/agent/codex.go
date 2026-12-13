@@ -18,11 +18,10 @@ func (codexBackend) CoAuthor() string { return "Codex <noreply@openai.com>" }
 
 func (b codexBackend) Run(ctx context.Context, opts RunOptions) (Usage, error) {
 	defer stageSkills(opts)()
-	usage, err := runCLI(ctx, b.CLI(), codexArgs(opts), nil, opts, &codexParser{})
-	if usage.Model == "" {
-		usage.Model = codexModel(opts)
-	}
-	return usage, err
+	args := codexArgs(opts)
+	metered := opts
+	metered.Model = codexModel(opts)
+	return runCLI(ctx, b.CLI(), args, nil, metered, &codexParser{})
 }
 
 var codexConfigModelRe = regexp.MustCompile(`(?m)^[ \t]*model[ \t]*=[ \t]*"([^"]+)"`)
@@ -160,10 +159,4 @@ func codexNoToolsArgs() []string {
 		args = append(args, "--disable", f)
 	}
 	return append(args, "-c", `web_search="disabled"`)
-}
-
-var codexRateLimitRe = regexp.MustCompile(`(?i)rate.?limit|usage.?limit|quota|exceeded.*limit|too many requests`)
-
-func (codexBackend) HasRateLimit(output string) bool {
-	return codexRateLimitRe.MatchString(withoutToolLines(output))
 }

@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"os"
-	"regexp"
 	"slices"
 	"strings"
 )
@@ -178,10 +177,4 @@ func (p *claudeParser) diagnostics() string {
 		return ""
 	}
 	return "[noctra] non-result stream events:\n" + p.tail.String()
-}
-
-var claudeRateLimitRe = regexp.MustCompile(`(?i)rate.limit|usage.limit|exceeded.*limit|too many requests`)
-
-func (claudeBackend) HasRateLimit(output string) bool {
-	return claudeRateLimitRe.MatchString(withoutToolLines(output))
 }
