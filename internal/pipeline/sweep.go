@@ -145,7 +145,19 @@ func (p *Pipeline) sweepOnce(ctx context.Context, wg *sync.WaitGroup, opts sweep
 	}
 
 	slog.Info("sweep: dispatching", "jobs", len(jobs))
-	p.notifier.Send(ctx, fmt.Sprintf("🧹 *Sweep started* — %d maintenance task(s)", len(jobs)))
+
+	digest := &sweepDigest{}
+	var cycle sync.WaitGroup
+	defer func() {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			cycle.Wait()
+			if msg := digest.message(); msg != "" {
+				p.notifier.Send(context.WithoutCancel(ctx), msg)
+			}
+		}()
+	}()
 
 	for _, job := range jobs {
 		if ctx.Err() != nil {
@@ -182,10 +194,12 @@ func (p *Pipeline) sweepOnce(ctx context.Context, wg *sync.WaitGroup, opts sweep
 		p.publishDashboardChange()
 
 		wg.Add(1)
+		cycle.Add(1)
 		go func(j sweep.Job, id string) {
 			defer wg.Done()
+			defer cycle.Done()
 			defer p.markDone(id)
-			p.processSweepTask(taskCtx, j, id)
+			p.processSweepTask(taskCtx, j, id, digest)
 		}(job, identifier)
 	}
 }
@@ -199,6 +213,7 @@ type sweepAbort struct {
 	logger     *slog.Logger
 	detail     string
 	worktree   repo.Worktree
+	digest     *sweepDigest
 }
 
 func (p *Pipeline) abortSweepTask(ctx context.Context, a sweepAbort) {
@@ -211,11 +226,10 @@ func (p *Pipeline) abortSweepTask(ctx context.Context, a sweepAbort) {
 	run.PRURL = prURL
 	p.finishRun(run, "aborted")
 
-	detail := a.detail
-	if prURL != "" {
-		detail += "\nSalvaged the work so far as a draft PR: " + prURL
-	}
-	p.notifySweepOutcome(ctx, a.job, "🛑", "aborted", detail, a.usage)
+	a.digest.add(sweepOutcome{
+		job: a.job, kind: sweepAborted, icon: "🛑", status: "aborted",
+		detail: a.detail, prURL: prURL, usage: a.usage,
+	})
 }
 
 func (p *Pipeline) salvageAbortedWork(ctx context.Context, a sweepAbort) string {
@@ -350,23 +364,6 @@ or close it, before merging.
 		github.NoctraPRBodyMarker)
 }
 
-func (p *Pipeline) notifySweepOutcome(ctx context.Context, job sweep.Job,
-	icon, outcome, detail string, usage agent.Usage) {
-
-	msg := fmt.Sprintf("%s *Sweep %s* — %s on %s", icon, outcome,
-		notify.EscapeMarkdown(job.Task.Name), notify.EscapeMarkdown(job.RepoSlug))
-	if detail != "" {
-		msg += "\n" + notify.EscapeMarkdown(truncateDetail(detail))
-	}
-	if usage.TotalTokens > 0 {
-		msg += fmt.Sprintf("\n%s tokens", budget.FormatTokens(usage.TotalTokens))
-		if usage.CostUSD > 0 {
-			msg += fmt.Sprintf(" · ~$%.2f", usage.CostUSD)
-		}
-	}
-	p.notifier.Send(context.WithoutCancel(ctx), msg)
-}
-
 func truncateDetail(s string) string {
 	const maxDetail = 300
 	if len(s) <= maxDetail {
@@ -375,7 +372,7 @@ func truncateDetail(s string) string {
 	return strings.TrimSpace(s[:maxDetail]) + "…"
 }
 
-func (p *Pipeline) processSweepTask(ctx context.Context, job sweep.Job, identifier string) {
+func (p *Pipeline) processSweepTask(ctx context.Context, job sweep.Job, identifier string, digest *sweepDigest) {
 	startedAt := time.Now()
 	logger := slog.With("sweep_task", job.Task.Name, "repo", job.RepoSlug, "id", identifier)
 	logger.Info("starting sweep task", "description", job.Task.Description)
@@ -384,13 +381,6 @@ func (p *Pipeline) processSweepTask(ctx context.Context, job sweep.Job, identifi
 	run := state.RunHistory{
 		Identifier: identifier, Repo: job.RepoSlug,
 		AgentBackend: backend.Name(), RunType: "sweep", StartedAt: startedAt,
-	}
-
-	if p.cfg.VerboseNotifications {
-		p.notifier.Send(ctx, fmt.Sprintf("🧹 *Sweep: %s* on %s\n%s",
-			notify.EscapeMarkdown(job.Task.Name),
-			notify.EscapeMarkdown(job.RepoSlug),
-			notify.EscapeMarkdown(job.Task.Description)))
 	}
 
 	branch := sweep.SweepBranchName(job.Task.BranchSuffix)
@@ -455,7 +445,7 @@ func (p *Pipeline) processSweepTask(ctx context.Context, job sweep.Job, identifi
 			"timeout", p.cfg.SweepTimeout, "tokens", usage.TotalTokens)
 		p.abortSweepTask(ctx, sweepAbort{
 			job: job, identifier: identifier, backend: backend, run: run,
-			usage: usage, logger: logger, worktree: wt,
+			usage: usage, logger: logger, worktree: wt, digest: digest,
 			detail: fmt.Sprintf("Ran out of time after %s without finishing.", p.cfg.SweepTimeout),
 		})
 		return
@@ -467,7 +457,7 @@ func (p *Pipeline) processSweepTask(ctx context.Context, job sweep.Job, identifi
 			"max_tokens", sweepMaxTokens, "tokens", usage.TotalTokens)
 		p.abortSweepTask(ctx, sweepAbort{
 			job: job, identifier: identifier, backend: backend, run: run,
-			usage: usage, logger: logger, worktree: wt,
+			usage: usage, logger: logger, worktree: wt, digest: digest,
 			detail: fmt.Sprintf("Hit the %s token ceiling without finishing.",
 				budget.FormatTokens(int64(sweepMaxTokens))),
 		})
@@ -497,7 +487,7 @@ func (p *Pipeline) processSweepTask(ctx context.Context, job sweep.Job, identifi
 			}
 		}
 		p.finishRun(run, "failed")
-		p.notifySweepOutcome(ctx, job, failure.icon(), "failed", failure.detail, usage)
+		digest.add(sweepOutcome{job: job, kind: sweepFailed, icon: failure.icon(), status: "failed", detail: failure.detail, usage: usage})
 		return
 	}
 
@@ -507,7 +497,7 @@ func (p *Pipeline) processSweepTask(ctx context.Context, job sweep.Job, identifi
 			logger.Warn("could not record sweep run in state", "err", err)
 		}
 		p.finishRun(run, "blocked")
-		p.notifySweepOutcome(ctx, job, "🚧", "nothing to do", blocked, usage)
+		digest.add(sweepOutcome{job: job, kind: sweepNothingToDo, usage: usage})
 		return
 	}
 
@@ -527,7 +517,7 @@ func (p *Pipeline) processSweepTask(ctx context.Context, job sweep.Job, identifi
 			logger.Warn("could not record sweep run in state", "err", err)
 		}
 		p.finishRun(run, "no_change")
-		p.notifySweepOutcome(ctx, job, "🔕", "no changes", "The agent finished without touching any files.", usage)
+		digest.add(sweepOutcome{job: job, kind: sweepNothingToDo, usage: usage})
 		return
 	}
 
@@ -728,10 +718,7 @@ func (p *Pipeline) processSweepTask(ctx context.Context, job sweep.Job, identifi
 	p.bumpSuccess()
 	run.PRURL = prURL
 	p.finishRun(run, "pr_opened")
-	p.notifier.Send(ctx, fmt.Sprintf("✅ *Sweep: %s* on %s\nPR: %s",
-		notify.EscapeMarkdown(job.Task.Name),
-		notify.EscapeMarkdown(job.RepoSlug),
-		prURL))
+	digest.add(sweepOutcome{job: job, kind: sweepOpenedPR, icon: "✅", prURL: prURL, usage: usage})
 
 	if err := p.sweeper.RecordRun(job.RepoSlug, job.Task.Name); err != nil {
 		logger.Warn("could not record sweep run in state", "err", err)
