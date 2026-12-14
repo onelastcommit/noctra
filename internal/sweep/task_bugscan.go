@@ -33,10 +33,11 @@ Scan the project at %s for real bugs you have medium-to-high confidence in, and 
 - Speculative "this could be better" changes, or low-confidence guesses about a possible bug.
 
 ## Instructions:
-1. Read the code and any available static-analysis output (go vet, staticcheck) to locate candidate defects.
-2. For each candidate, confirm it is a genuine bug before changing anything. Act on medium-to-high-confidence defects; skip only the low-confidence ones.
-3. Apply the smallest correct fix. Add or adjust a test that demonstrates the bug is fixed where practical.
-4. Run the build and full test suite; everything must pass.
+1. Start from code changed recently (for example: git log --since="30 days ago" --name-only) and any available static-analysis output (go vet, staticcheck). Widen to older code only if that turns up nothing; do not read the whole codebase.
+2. If you split the scan across helper agents, read their findings, not the files they covered. Read each file at most once.
+3. For each candidate, confirm it is a genuine bug before changing anything. Act on medium-to-high-confidence defects; skip only the low-confidence ones.
+4. Apply the smallest correct fix. Add or adjust a test that demonstrates the bug is fixed where practical.
+5. Run the build and full test suite; everything must pass.
 
 ## Rules:
 - Quality over quantity. A few real, well-justified fixes are the goal; zero is an acceptable outcome.
