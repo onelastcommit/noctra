@@ -42,3 +42,16 @@ func findTask(name string) (Task, bool) {
 	}
 	return Task{}, false
 }
+
+func TestBugScanStartsFromRecentChanges(t *testing.T) {
+	task, ok := findTask("bug-scan")
+	if !ok {
+		t.Fatal("bug-scan is not registered")
+	}
+	prompt := task.Prompt("/tmp/repo")
+	for _, want := range []string{"git log --since", "do not read the whole codebase", "Read each file at most once"} {
+		if !strings.Contains(prompt, want) {
+			t.Errorf("bug-scan prompt lost %q, so a scan can read the codebase twice and hit the token floor", want)
+		}
+	}
+}
