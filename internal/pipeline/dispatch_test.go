@@ -19,13 +19,13 @@ import (
 
 func TestSkipPermanently_AddToSetAndRefundsDispatch(t *testing.T) {
 	p := &Pipeline{
-		skipped:        map[string]struct{}{},
+		skipped:        map[string]string{},
 		active:         map[string]struct{}{},
 		failedAttempts: map[string]int{},
 	}
 	p.totalDispatches = 5
 
-	p.skipPermanently("ENG-100")
+	p.skipPermanently(source.Ticket{Identifier: "ENG-100"})
 
 	if _, ok := p.skipped["ENG-100"]; !ok {
 		t.Fatal("ENG-100 should be in the skipped set")
@@ -34,7 +34,7 @@ func TestSkipPermanently_AddToSetAndRefundsDispatch(t *testing.T) {
 		t.Fatalf("totalDispatches: got %d, want 4 (should be refunded)", p.totalDispatches)
 	}
 
-	p.skipPermanently("ENG-100")
+	p.skipPermanently(source.Ticket{Identifier: "ENG-100"})
 	if p.totalDispatches != 4 {
 		t.Fatalf("totalDispatches: got %d after second skip, want 4 (should be idempotent)", p.totalDispatches)
 	}
@@ -64,7 +64,7 @@ func TestNonTransientError_Detectable(t *testing.T) {
 
 func TestBumpFailed_BoundsRetries(t *testing.T) {
 	p := &Pipeline{
-		skipped:        map[string]struct{}{},
+		skipped:        map[string]string{},
 		active:         map[string]struct{}{},
 		failedAttempts: map[string]int{},
 	}
@@ -82,7 +82,7 @@ func TestBumpFailed_BoundsRetries(t *testing.T) {
 
 func TestResetRetries_ClearsAttemptsAndSkip(t *testing.T) {
 	p := &Pipeline{
-		skipped:        map[string]struct{}{"ENG-300": {}},
+		skipped:        map[string]string{"ENG-300": ""},
 		failedAttempts: map[string]int{"ENG-300": 3, "ENG-301": 2},
 	}
 
@@ -101,7 +101,7 @@ func TestResetRetries_ClearsAttemptsAndSkip(t *testing.T) {
 
 func TestHoldForLogin_SkipsWithoutUsingARetry(t *testing.T) {
 	p := &Pipeline{
-		skipped:        map[string]struct{}{},
+		skipped:        map[string]string{},
 		active:         map[string]struct{}{},
 		failedAttempts: map[string]int{},
 		sources:        []source.TicketSource{fetchSource{name: "linear"}},
@@ -151,7 +151,7 @@ func TestPollOnce_OperatorPauseSkipsFetch(t *testing.T) {
 		active:         map[string]struct{}{},
 		cancels:        map[string]context.CancelFunc{},
 		failedAttempts: map[string]int{},
-		skipped:        map[string]struct{}{},
+		skipped:        map[string]string{},
 		sessionStart:   time.Now(),
 		paused:         true,
 	}

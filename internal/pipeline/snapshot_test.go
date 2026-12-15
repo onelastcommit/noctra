@@ -19,7 +19,7 @@ func TestSnapshot(t *testing.T) {
 		cancels:        map[string]context.CancelFunc{},
 		killed:         map[string]struct{}{},
 		failedAttempts: map[string]int{"ENG-3": 1, "ENG-1": 0},
-		skipped:        map[string]struct{}{"ENG-4": {}},
+		skipped:        map[string]string{"ENG-4": ""},
 		paused:         true,
 		budget:         budget.New(budget.Config{MaxDailyTokens: 100_000}),
 	}
@@ -88,7 +88,7 @@ func TestSnapshotEmpty(t *testing.T) {
 		cancels:        map[string]context.CancelFunc{},
 		killed:         map[string]struct{}{},
 		failedAttempts: map[string]int{},
-		skipped:        map[string]struct{}{},
+		skipped:        map[string]string{},
 		budget:         budget.New(budget.Config{}),
 	}
 

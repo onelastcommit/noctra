@@ -84,10 +84,10 @@ func (p *Pipeline) process(ctx context.Context, issue source.Ticket) {
 
 		var nte *repo.NonTransientError
 		if errors.As(err, &nte) {
-			p.skipPermanently(id)
+			p.skipPermanently(issue)
 			if cerr := p.ticketComment(ctx, issue,
-				fmt.Sprintf("❌ **Noctra: No repo for this ticket**\n\n%s\n\nAdd a `Repo: owner/name` directive to this ticket's source metadata (optionally a `Branch:` line). Then move it back to **%s**.",
-					err.Error(), p.cfg.TriggerState)); cerr != nil {
+				fmt.Sprintf("❌ **Noctra: No repo for this ticket**\n\n%s\n\nPut the ticket in a project whose description has a `Repo: owner/name` line (optionally a `Branch:` line). Noctra tries again by itself once the ticket is edited.",
+					err.Error())); cerr != nil {
 				slog.Warn("ticket comment failed", "issue_id", issue.ID, "err", cerr)
 			}
 			p.notifier.Send(ctx, fmt.Sprintf("⚠️ *%s* — skipped (no repo mapping)", id))
@@ -629,12 +629,12 @@ func (p *Pipeline) resolveNoChanges(ctx context.Context, ticket source.Ticket, b
 			slog.Warn("mark-done failed; skipping ticket instead", "issue_id", ticket.ID, "err", err)
 		}
 	}
-	p.markSkipped(ticket.Identifier)
+	p.markSkipped(ticket)
 }
 
-func (p *Pipeline) markSkipped(id string) {
+func (p *Pipeline) markSkipped(ticket source.Ticket) {
 	p.mu.Lock()
-	p.skipped[id] = struct{}{}
+	p.skipped[ticket.Identifier] = ticketFingerprint(ticket)
 	p.mu.Unlock()
 	p.publishDashboardChange()
 }
