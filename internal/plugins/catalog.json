@@ -17,7 +17,7 @@
     },
     "humanizer": {
       "repo": "blader/humanizer",
-      "commit": "a32f24407364c74c812b43c15926d638bee1e072",
+      "commit": "a7d8ee075f06e624024beac0d4485b179a5e16ab",
       "licence": "MIT"
     },
     "impeccable": {
@@ -27,7 +27,7 @@
     },
     "marketingskills": {
       "repo": "coreyhaines31/marketingskills",
-      "commit": "5b2b400eec1e7e1cec76245a715d0b0d4fd2a9c1",
+      "commit": "913b9028f33948979784d5fe012f604d42eb9b7c",
       "licence": "MIT"
     },
     "mattpocock-skills": {
@@ -42,7 +42,7 @@
     },
     "superpowers": {
       "repo": "obra/superpowers",
-      "commit": "bb92a77741419a4ab5f06e711a283343f1ada0c3",
+      "commit": "522986dabe61efd8bee711a6ffe30df679cf6195",
       "licence": "MIT"
     },
     "taste-skill": {
