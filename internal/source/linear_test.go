@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -115,7 +116,7 @@ func (f *fakeLinear) respond(op, data string) {
 func (f *fakeLinear) calls() []linearCall {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return append([]linearCall(nil), f.log...)
+	return slices.Clone(f.log)
 }
 
 func (f *fakeLinear) ops() string {

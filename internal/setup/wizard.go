@@ -9,7 +9,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -1074,7 +1073,7 @@ func splitDefaults(values map[string]string) (updates map[string]string, removal
 		}
 		updates[key] = val
 	}
-	sort.Strings(removals)
+	slices.Sort(removals)
 	return updates, removals
 }
 

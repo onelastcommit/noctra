@@ -3,7 +3,7 @@ package telegram
 import (
 	"context"
 	"fmt"
-	"sort"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -184,7 +184,7 @@ func (d *Dispatcher) helpHandler(_ context.Context, _ string) string {
 	}
 	d.mu.Unlock()
 
-	sort.Strings(names)
+	slices.Sort(names)
 
 	var b strings.Builder
 	b.WriteString("*Noctra Commands*\n\n")
