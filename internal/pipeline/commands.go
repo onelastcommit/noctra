@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"slices"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -49,7 +48,7 @@ func (p *Pipeline) handleStatus(_ context.Context, _ string) string {
 	operatorPaused := p.paused
 	p.mu.Unlock()
 
-	sort.Strings(active)
+	slices.Sort(active)
 	uptime := time.Since(p.sessionStart).Round(time.Second)
 
 	var b strings.Builder

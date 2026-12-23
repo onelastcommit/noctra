@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"sort"
+	"slices"
 	"strings"
 )
 
@@ -92,7 +92,7 @@ func EditEnvFile(path string, updates map[string]string, removals []string) erro
 			newKeys = append(newKeys, key)
 		}
 	}
-	sort.Strings(newKeys)
+	slices.Sort(newKeys)
 	for _, key := range newKeys {
 		lines = append(lines, key+`="`+updates[key]+`"`)
 	}
