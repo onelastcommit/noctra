@@ -95,7 +95,7 @@ homebrew_casks:
     commit_author:
       name: noctra-bot
       email: noctra-bot@users.noreply.github.com
-    homepage: https://getnoctra.dev
+    homepage: https://noctra.onelastcommit.dev
     description: >-
       Autonomous ticket-to-PR agent. Picks up tickets from Linear, Jira or
       GitHub Issues, implements them with Claude Code, OpenAI Codex, GitHub

@@ -14,7 +14,7 @@
 [![Release](https://img.shields.io/github/v/release/onelastcommit/noctra?sort=semver)](https://github.com/onelastcommit/noctra/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Go](https://img.shields.io/badge/Go-1.23+-00ADD8.svg)](go.mod)
-[![Website](https://img.shields.io/badge/website-getnoctra.dev-9AA8FF.svg)](https://getnoctra.dev)
+[![Website](https://img.shields.io/badge/website-noctra.onelastcommit.dev-9AA8FF.svg)](https://noctra.onelastcommit.dev)
 
 Part of [One Last Commit](https://github.com/onelastcommit): small ideas, taken further than strictly necessary.
 
@@ -70,7 +70,7 @@ Branch: main        (optional; defaults to the repo's default branch)
 
 ## Requirements
 
-- One agent CLI, already logged in with your subscription or an API key: [`claude`](https://docs.anthropic.com/en/docs/claude-code), [`codex`](https://github.com/openai/codex), [`copilot`](https://github.com/features/copilot) or [`agy`](https://antigravity.google). Noctra runs whichever one you've logged into on your machine and never stores agent credentials. Subscription usage counts against your plan's limits and terms; see [Agent backends](https://getnoctra.dev/docs#backends).
+- One agent CLI, already logged in with your subscription or an API key: [`claude`](https://docs.anthropic.com/en/docs/claude-code), [`codex`](https://github.com/openai/codex), [`copilot`](https://github.com/features/copilot) or [`agy`](https://antigravity.google). Noctra runs whichever one you've logged into on your machine and never stores agent credentials. Subscription usage counts against your plan's limits and terms; see [Agent backends](https://noctra.onelastcommit.dev/docs#backends).
 - `git` and an authenticated [`gh`](https://cli.github.com).
 - A [Linear API key](https://linear.app/settings/api).
 - Optional: a [Gemini API key](https://aistudio.google.com/apikey) for the review gate.

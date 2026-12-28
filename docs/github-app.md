@@ -16,7 +16,7 @@ PRs, commits, labels and review replies then come from `noctra-agent[bot]`. In D
 
 ## How it works
 
-The app's private key never reaches your machine. It lives only in a small token service, [`onelastcommit/noctra-auth`](https://github.com/onelastcommit/noctra-auth), at `https://auth.getnoctra.dev`. `noctra github login` proves who you are with GitHub's device flow, generates an Ed25519 key pair in `~/.noctra/github` (folder `0700`, files `0600`) and registers the public half. Noctra then asks the service for short-lived tokens, signing each request with that key.
+The app's private key never reaches your machine. It lives only in a small token service, [`onelastcommit/noctra-auth`](https://github.com/onelastcommit/noctra-auth), at `https://noctra-auth.onelastcommit.dev`. `noctra github login` proves who you are with GitHub's device flow, generates an Ed25519 key pair in `~/.noctra/github` (folder `0700`, files `0600`) and registers the public half. Noctra then asks the service for short-lived tokens, signing each request with that key.
 
 - **One repository per token**, each expiring within an hour.
 - **Least privilege per job.** Push and fetch use a contents-only token, PR work uses a write token, and the coding agent gets a **read-only** token, so it cannot push or open PRs itself.
@@ -42,7 +42,7 @@ Existing setups keep working until you run `noctra github login`. After you link
 | Setting | Default | Meaning |
 |---|---|---|
 | `GITHUB_AUTH_MODE` | `auto` | `auto` uses the app once linked, `app` refuses to start unless linked, `token` always uses personal credentials |
-| `NOCTRA_AUTH_URL` | `https://auth.getnoctra.dev` | Token service to link with |
+| `NOCTRA_AUTH_URL` | `https://noctra-auth.onelastcommit.dev` | Token service to link with |
 | `GITHUB_AUTH_DIR` | `~/.noctra/github` (`/data/github` in Docker) | Where the instance ID and private key are kept |
 
 ## Self-hosting

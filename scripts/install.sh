@@ -3,7 +3,7 @@
 #
 #   curl -fsSL https://raw.githubusercontent.com/onelastcommit/noctra/main/scripts/install.sh | sh
 #
-# (This same script is intended to be served at https://getnoctra.dev/install.sh later.)
+# (This same script is intended to be served at https://noctra.onelastcommit.dev/install.sh later.)
 #
 # It detects your OS/arch, downloads the matching GoReleaser archive + checksums
 # from the latest GitHub release, verifies the SHA-256, and installs the

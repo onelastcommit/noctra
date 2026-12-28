@@ -12,7 +12,7 @@ import (
 	"github.com/onelastcommit/noctra/internal/authcheck"
 )
 
-const backendsDocsURL = "https://getnoctra.dev/docs#backends"
+const backendsDocsURL = "https://noctra.onelastcommit.dev/docs#backends"
 
 const (
 	authSubscription = "subscription login"

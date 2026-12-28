@@ -170,7 +170,7 @@ jobs:
   # GITHUB_TOKEN, which does not trigger other workflows.
   #
   # Patch releases are skipped: they're internal fixes that almost never change
-  # anything user-facing on getnoctra.dev, and a per-patch ticket just churns
+  # anything user-facing on noctra.onelastcommit.dev, and a per-patch ticket just churns
   # (the agent ends up self-BLOCKing it). Minor/major releases still file a
   # ticket; manual tags via release.yml are unaffected (deliberate).
   sync-site:

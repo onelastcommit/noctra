@@ -1,6 +1,6 @@
 # The `noctra-agent` GitHub App
 
-Noctra acts on GitHub as `noctra-agent[bot]`, a public GitHub App owned by the `onelastcommit` organisation. Users install the app on the repositories Noctra may touch, then run `noctra github login`. The app's private key never leaves the token service at `https://auth.getnoctra.dev`, which mints short-lived, single-repository installation tokens for linked Noctra instances.
+Noctra acts on GitHub as `noctra-agent[bot]`, a public GitHub App owned by the `onelastcommit` organisation. Users install the app on the repositories Noctra may touch, then run `noctra github login`. The app's private key never leaves the token service at `https://noctra-auth.onelastcommit.dev`, which mints short-lived, single-repository installation tokens for linked Noctra instances.
 
 `manifest.json` in this directory is the source of truth for the app's settings. Self-hosters can use it to create their own copy of the app (change `name`, the URLs and the owner).
 
@@ -10,13 +10,13 @@ Noctra acts on GitHub as `noctra-agent[bot]`, a public GitHub App owned by the `
 |---|---|
 | Name | `noctra-agent` (`noctra` is reserved by an existing account) |
 | Owner | `onelastcommit` (organisation) |
-| Homepage URL | `https://getnoctra.dev` |
-| Redirect URI (older UI: Callback URL) | `https://auth.getnoctra.dev/installed` |
+| Homepage URL | `https://noctra.onelastcommit.dev` |
+| Redirect URI (older UI: Callback URL) | `https://noctra-auth.onelastcommit.dev/installed` |
 | Expire user authorization tokens | On |
 | Request user authorization (OAuth) during installation | On |
 | Enable Device Flow | On |
 | Setup URL | (empty, GitHub disables it when OAuth-on-install is on) |
-| Webhook | Active, `https://auth.getnoctra.dev/webhook`, with a secret |
+| Webhook | Active, `https://noctra-auth.onelastcommit.dev/webhook`, with a secret |
 | Repository permissions | Contents: Read and write; Pull requests: Read and write; Issues: Read and write; Checks: Read-only; Commit statuses: Read-only; Actions: Read-only; Metadata: Read-only (mandatory) |
 | Workflows permission | **No access** |
 | Organisation and account permissions | None |
@@ -47,16 +47,16 @@ Open the file in an editor when you need to paste the value. You will paste it i
 1. Go to `https://github.com/organizations/onelastcommit/settings/apps/new` (you must be an organisation owner).
 2. **GitHub App name**: `noctra-agent`. App names are unique across all of GitHub and cannot match an existing account, which rules out `noctra`. The slug is used by the watcher (`app/noctra-agent`) and in the bot's commit identity, so a self-hoster using a different name must set it in their token service config.
 3. **Description**: copy `description` from `manifest.json`.
-4. **Homepage URL**: `https://getnoctra.dev`.
+4. **Homepage URL**: `https://noctra.onelastcommit.dev`.
 5. **Identifying and authorizing users**:
-   - **Redirect URI** (labelled *Callback URL* in older versions of the page): `https://auth.getnoctra.dev/installed`, with **Allow wildcard matching** unticked
+   - **Redirect URI** (labelled *Callback URL* in older versions of the page): `https://noctra-auth.onelastcommit.dev/installed`, with **Allow wildcard matching** unticked
    - **Expire user authorization tokens**: ticked
    - **Request user authorization (OAuth) during installation**: ticked
    - **Enable Device Flow**: ticked
 6. **Post installation**: leave the Setup URL empty.
 7. **Webhook**:
    - **Active**: ticked
-   - **Webhook URL**: `https://auth.getnoctra.dev/webhook`
+   - **Webhook URL**: `https://noctra-auth.onelastcommit.dev/webhook`
    - **Webhook secret**: paste the contents of `~/noctra-webhook-secret.txt`
    - SSL verification: enabled
 8. **Permissions**, under *Repository permissions*:

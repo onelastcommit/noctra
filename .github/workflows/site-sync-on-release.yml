@@ -1,7 +1,7 @@
-name: Sync getnoctra.dev on release
+name: Sync noctra.onelastcommit.dev on release
 
 # Reusable workflow: files a Linear ticket in the Noctra Site project so Noctra
-# updates getnoctra.dev for a release. Called from tag-on-merge.yml and
+# updates noctra.onelastcommit.dev for a release. Called from tag-on-merge.yml and
 # release.yml (NOT triggered by `on: release`, because releases published with
 # GITHUB_TOKEN do not trigger other workflows). Also runnable manually for tests.
 
@@ -68,8 +68,8 @@ jobs:
             exit 1
           fi
 
-          title="getnoctra.dev: document $TAG"
-          body=$(printf 'Update the marketing/docs site at getnoctra.dev so it reflects Noctra %s.\n\n## Release notes\n\n%s\n\n## What to do\n- Read the release notes above and update anything user-facing to match.\n- Likely files: `src/pages/docs.astro`, `src/components/Limits.astro`, `src/components/Stack.astro`, `src/components/HowItWorks.astro`.\n- Keep the existing design, structure, and tone: make minimal, accurate edits.\n- Write British English and never use em dashes; use a colon, comma, semicolon or parentheses instead.\n- The product is Noctra; Nyx is its robot mascot. Do not describe agent roles or features that have not shipped.\n- If nothing user-facing changed in this release, respond: BLOCKED: Nothing on the site needs updating for %s.\n\nRepo: onelastcommit/noctra-site\nAuto-filed by the release workflow in %s.\n' "$TAG" "$notes" "$TAG" "$REPO")
+          title="noctra.onelastcommit.dev: document $TAG"
+          body=$(printf 'Update the marketing/docs site at noctra.onelastcommit.dev so it reflects Noctra %s.\n\n## Release notes\n\n%s\n\n## What to do\n- Read the release notes above and update anything user-facing to match.\n- Likely files: `src/pages/docs.astro`, `src/components/Limits.astro`, `src/components/Stack.astro`, `src/components/HowItWorks.astro`.\n- Keep the existing design, structure, and tone: make minimal, accurate edits.\n- Write British English and never use em dashes; use a colon, comma, semicolon or parentheses instead.\n- The product is Noctra; Nyx is its robot mascot. Do not describe agent roles or features that have not shipped.\n- If nothing user-facing changed in this release, respond: BLOCKED: Nothing on the site needs updating for %s.\n\nRepo: onelastcommit/noctra-site\nAuto-filed by the release workflow in %s.\n' "$TAG" "$notes" "$TAG" "$REPO")
 
           create=$(jq -n \
             --arg title "$title" --arg desc "$body" \

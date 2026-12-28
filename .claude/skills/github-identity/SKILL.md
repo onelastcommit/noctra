@@ -7,7 +7,7 @@ description: Use when touching how Noctra authenticates to GitHub — GITHUB_AUT
 
 Noctra talks to GitHub either as the user whose credentials are on the host (`token` mode, the original behaviour) or as `noctra-agent[bot]`, the public GitHub App owned by `onelastcommit` (`app` mode). `auto` (default) picks `app` once `noctra github login` has linked the host.
 
-The App's private key never reaches the host. The token service in [`onelastcommit/noctra-auth`](https://github.com/onelastcommit/noctra-auth) (`NOCTRA_AUTH_URL`, default `https://auth.getnoctra.dev`) holds it and mints installation tokens, each scoped to **one repository** and one of three scopes: `write` (PRs/labels/replies), `git` (push/fetch), `read` (agents). Setup notes for the App itself live in `deploy/github-app/`.
+The App's private key never reaches the host. The token service in [`onelastcommit/noctra-auth`](https://github.com/onelastcommit/noctra-auth) (`NOCTRA_AUTH_URL`, default `https://noctra-auth.onelastcommit.dev`) holds it and mints installation tokens, each scoped to **one repository** and one of three scopes: `write` (PRs/labels/replies), `git` (push/fetch), `read` (agents). Setup notes for the App itself live in `deploy/github-app/`.
 
 ```
 noctra github login → device flow (user token, never stored) → Ed25519 keypair in GITHUB_AUTH_DIR (0700/0600) → POST /link
@@ -31,5 +31,5 @@ noctra run → ghauthcmd.Activate → process env: git credential helper + bot c
 | Env var | Default | Description |
 |---------|---------|-------------|
 | `GITHUB_AUTH_MODE` | `auto` | `auto` (app when linked), `app` (fail if not linked) or `token` (personal credentials) |
-| `NOCTRA_AUTH_URL` | `https://auth.getnoctra.dev` | Token service used by `noctra github login`; self-hosters point it at their own deployment. The linked URL is stored with the instance |
+| `NOCTRA_AUTH_URL` | `https://noctra-auth.onelastcommit.dev` | Token service used by `noctra github login`; self-hosters point it at their own deployment. The linked URL is stored with the instance |
 | `GITHUB_AUTH_DIR` | `~/.noctra/github` | Instance ID and private key. Deliberately outside the cwd-checkout config override so a key is never written into a repository |
