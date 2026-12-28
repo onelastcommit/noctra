@@ -2,7 +2,7 @@
   "plugins": {
     "agent-skills": {
       "repo": "addyosmani/agent-skills",
-      "commit": "301b02b12bff98e4688e6984af6556802322bbde",
+      "commit": "702dac3bb2282d8c88c003acb15070e21331cd08",
       "licence": "MIT"
     },
     "anthropic-skills": {
