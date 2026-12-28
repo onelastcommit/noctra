@@ -13,7 +13,7 @@ import (
 	"time"
 )
 
-const DefaultServiceURL = "https://auth.getnoctra.dev"
+const DefaultServiceURL = "https://noctra-auth.onelastcommit.dev"
 
 func ParseScope(s string) (Scope, error) {
 	switch Scope(s) {

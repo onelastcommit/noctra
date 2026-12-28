@@ -1,15 +1,15 @@
 {
   "name": "noctra-agent",
-  "url": "https://getnoctra.dev",
+  "url": "https://noctra.onelastcommit.dev",
   "description": "Autonomous ticket-to-PR agent. Pushes branches, opens pull requests and responds to review feedback on the repositories you choose.",
   "public": true,
   "hook_attributes": {
-    "url": "https://auth.getnoctra.dev/webhook",
+    "url": "https://noctra-auth.onelastcommit.dev/webhook",
     "active": true
   },
-  "redirect_url": "https://auth.getnoctra.dev/manifest-callback",
+  "redirect_url": "https://noctra-auth.onelastcommit.dev/manifest-callback",
   "callback_urls": [
-    "https://auth.getnoctra.dev/installed"
+    "https://noctra-auth.onelastcommit.dev/installed"
   ],
   "request_oauth_on_install": true,
   "setup_on_update": false,

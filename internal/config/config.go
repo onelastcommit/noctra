@@ -72,7 +72,7 @@ const (
 	DefaultMaxDispatches    = 40
 	DefaultMaxRetries       = 3
 	DefaultAgentTimeout     = 45 * time.Minute
-	DefaultAuthServiceURL   = "https://auth.getnoctra.dev"
+	DefaultAuthServiceURL   = "https://noctra-auth.onelastcommit.dev"
 	DefaultReviewBackend    = "gemini"
 	DefaultGeminiMode       = "api"
 	DefaultGeminiModel      = "gemini-2.5-pro"
