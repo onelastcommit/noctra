@@ -114,7 +114,7 @@ SWEEP_TASKS=               # empty = all
 SWEEP_REPOS=               # empty = every cloned repo; owner/name@branch pins a base
 ```
 
-Sweeps open small maintenance PRs on their own: `lint-cleanup`, `dead-code`, `deps-update`, `test-coverage`, `doc-drift`, `modernize` and `bug-scan`. Each task has a per-repo cooldown, runs under the same budget caps, and is limited to `SWEEP_TIMEOUT_MINUTES` (20). Sweep PRs carry a `maintenance` label. Trigger one now with `/sweep` on Telegram, `noctra sweep`, or the dashboard; `--force` ignores the cooldown.
+Sweeps open small maintenance PRs on their own: `lint-cleanup`, `dead-code`, `deps-update`, `test-coverage`, `doc-drift`, `modernize` and `bug-scan`. Each task has a per-repo cooldown, runs under the same budget caps, and is limited to `SWEEP_TIMEOUT_MINUTES` (40). Sweep PRs carry a `maintenance` label. Trigger one now with `/sweep` on Telegram, `noctra sweep`, or the dashboard; `--force` ignores the cooldown.
 
 ## Notifications and Telegram control
 
