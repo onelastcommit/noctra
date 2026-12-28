@@ -407,7 +407,7 @@ func (p *Pipeline) processSweepTask(ctx context.Context, job sweep.Job, identifi
 		logger.Warn("could not write attempt header", "err", err)
 	}
 
-	prompt := job.Task.Prompt(wt.Path) + agent.RepoLessonsSection(p.repoLessons(job.RepoSlug))
+	prompt := sweep.PromptFor(job.Task, wt.Path, p.cfg.SweepTimeout) + agent.RepoLessonsSection(p.repoLessons(job.RepoSlug))
 	offset := agent.OffsetBefore(logFile)
 
 	sweepMaxTokens := p.cfg.AgentMaxTokens
