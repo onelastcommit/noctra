@@ -243,7 +243,7 @@ func (p *Pipeline) Run(ctx context.Context) error {
 			if p.cfg.TriggerMode == "label" {
 				slog.Info("resolved Linear label", "label", p.cfg.TriggerLabel, "id", p.labelID)
 			}
-			if p.cfg.PlanConfirmLabel != "" && p.planConfirmLabelID == "" {
+			if planConfirmLabelMissing(p.cfg.PlanConfirmLabel, p.planConfirmLabelID) {
 				slog.Warn("plan-confirm label not found — per-ticket label activation disabled",
 					"label", p.cfg.PlanConfirmLabel)
 			}

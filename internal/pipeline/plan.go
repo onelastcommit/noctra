@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/onelastcommit/noctra/internal/agent"
+	"github.com/onelastcommit/noctra/internal/config"
 	"github.com/onelastcommit/noctra/internal/notify"
 	"github.com/onelastcommit/noctra/internal/repo"
 	"github.com/onelastcommit/noctra/internal/source"
@@ -28,6 +29,10 @@ func (p *Pipeline) needsPlanConfirm(issue source.Ticket) bool {
 		return true
 	}
 	return false
+}
+
+func planConfirmLabelMissing(label, labelID string) bool {
+	return label != "" && label != config.DefaultPlanConfirmLabel && labelID == ""
 }
 
 func (p *Pipeline) hasPendingPlan(identifier string) bool {
