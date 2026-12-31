@@ -20,6 +20,8 @@ func DefaultExec(ctx context.Context, name string, args ...string) (string, erro
 
 const probeTimeout = 30 * time.Second
 
+const linkFix = "on the host, run `noctra restart` if you have just logged in; otherwise run `noctra github login --force`, then `noctra restart`"
+
 func RunAll(ctx context.Context, checks []Check) []Result {
 	results := make([]Result, 0, len(checks))
 	for _, c := range checks {
@@ -44,14 +46,16 @@ func GitHubCLI(run Exec) Check {
 
 func GitHubApp(mint TokenMinter, health func(ctx context.Context) error, repos func(ctx context.Context) []string) Check {
 	return Check{Name: "GitHub App", Run: func(ctx context.Context) Result {
-		fix := "run `noctra github login --force` on the host"
 		for _, ownerRepo := range repos(ctx) {
 			err := mint(ctx, ownerRepo)
 			if ghauth.IsServiceError(err, "not_installed") {
 				continue
 			}
+			if ghauth.IsServiceError(err, "unknown_instance") {
+				return Result{Detail: "the token service no longer recognises this host's link (unknown_instance)", Fix: linkFix}
+			}
 			if err != nil {
-				return Result{Detail: "could not mint a token for " + ownerRepo + ": " + err.Error(), Fix: fix}
+				return Result{Detail: "could not mint a token for " + ownerRepo + ": " + err.Error(), Fix: linkFix}
 			}
 			return Result{OK: true}
 		}

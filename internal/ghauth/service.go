@@ -28,6 +28,11 @@ func IsServiceError(err error, code string) bool {
 	return errors.As(err, &se) && se.Code == code
 }
 
+func IsLinkRejected(err error) bool {
+	var se *ServiceError
+	return errors.As(err, &se) && se.Status == http.StatusUnauthorized
+}
+
 type Service struct {
 	BaseURL string
 	HTTP    *http.Client

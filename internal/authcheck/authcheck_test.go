@@ -234,3 +234,60 @@ func TestRepositories_CancelledRunIsSkippedNotFailed(t *testing.T) {
 		t.Fatalf("a timed-out probe must not alert, got %+v", r)
 	}
 }
+
+func unknownInstance() error {
+	return &ghauth.ServiceError{Status: 401, Code: "unknown_instance", Message: "The request signature could not be verified."}
+}
+
+func TestGitHubApp_UnknownInstanceSaysTheLinkIsGone(t *testing.T) {
+	repos := func(context.Context) []string { return []string{"o/r"} }
+	healthy := func(context.Context) error { return nil }
+	mint := func(context.Context, string) error { return unknownInstance() }
+
+	r := runOne(GitHubApp(mint, healthy, repos))
+	if r.OK || !strings.Contains(r.Detail, "unknown_instance") {
+		t.Fatalf("want a failure naming the code, got %+v", r)
+	}
+	for _, unwanted := range []string{"o/r", "signature"} {
+		if strings.Contains(r.Detail, unwanted) {
+			t.Errorf("detail should describe the link, not %q: %s", unwanted, r.Detail)
+		}
+	}
+	for _, want := range []string{"noctra restart", "noctra github login --force"} {
+		if !strings.Contains(r.Fix, want) {
+			t.Errorf("fix missing %q: %s", want, r.Fix)
+		}
+	}
+}
+
+func TestRepositories_BrokenLinkIsLeftToTheGitHubAppCheck(t *testing.T) {
+	repos := func(context.Context) []string { return []string{"o/a", "o/b"} }
+	lookup := func(_ context.Context, ownerRepo string) (string, error) {
+		return "", fmt.Errorf("GitHub App token for %s: %w", ownerRepo, unknownInstance())
+	}
+	if r := runOne(Repositories(lookup, repos)); !r.Skipped {
+		t.Fatalf("a rejected link says nothing about the repositories, got %+v", r)
+	}
+}
+
+func TestRepositories_SharedErrorIsReportedOnce(t *testing.T) {
+	repos := func(context.Context) []string { return []string{"o/a", "o/b", "o/c", "o/d", "o/e"} }
+	lookup := func(_ context.Context, ownerRepo string) (string, error) {
+		return "", fmt.Errorf("gh api repos/%s: exit status 1: HTTP 503", ownerRepo)
+	}
+	r := runOne(Repositories(lookup, repos))
+	if r.OK || r.Skipped {
+		t.Fatalf("want a failure, got %+v", r)
+	}
+	if n := strings.Count(r.Detail, "HTTP 503"); n != 1 {
+		t.Errorf("shared error printed %d times, want once: %s", n, r.Detail)
+	}
+	for _, want := range []string{"5 of 5", "o/a, o/b, o/c and 2 more"} {
+		if !strings.Contains(r.Detail, want) {
+			t.Errorf("detail missing %q: %s", want, r.Detail)
+		}
+	}
+	if r.Fix != "" {
+		t.Errorf("the moved-repository fix does not apply here, got %q", r.Fix)
+	}
+}
