@@ -9,12 +9,15 @@ import (
 	"os"
 	"os/exec"
 	"strings"
+	"time"
 
 	"github.com/onelastcommit/noctra/internal/ghauth"
 	"github.com/onelastcommit/noctra/internal/plugins"
 )
 
 var ErrTimedOut = errors.New("agent timed out")
+
+var outputDrainDelay = 5 * time.Second
 
 var ErrTokenCapExceeded = errors.New("per-run token ceiling exceeded")
 
@@ -80,11 +83,15 @@ func runCLI(ctx context.Context, bin string, args, env []string, opts RunOptions
 	cmd.Dir = opts.Workdir
 	cmd.Stdout = parsing
 	cmd.Stderr = logW
+	cmd.WaitDelay = outputDrainDelay
 	if env := childEnv(env, opts); env != nil {
 		cmd.Env = env
 	}
 
 	err = cmd.Run()
+	if errors.Is(err, exec.ErrWaitDelay) {
+		err = nil
+	}
 	parsing.flush()
 	writeRunTrailer(logF, joinNonEmpty(parser.diagnostics(), meter.capNote()), parser.response())
 	usage := meter.usage()
