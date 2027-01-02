@@ -69,7 +69,7 @@ func (p *Pipeline) pollPlanApprovals(ctx context.Context, wg *sync.WaitGroup, av
 		}
 		p.mu.Unlock()
 
-		approved, err := p.checkPlanApproval(ctx, ps)
+		approved, err := p.checkPlanApproval(ctx, identifier, ps)
 		if err != nil {
 			slog.Warn("plan approval check failed", "id", identifier, "err", err)
 			continue
@@ -131,12 +131,12 @@ func (p *Pipeline) pollPlanApprovals(ctx context.Context, wg *sync.WaitGroup, av
 	}
 }
 
-func (p *Pipeline) checkPlanApproval(ctx context.Context, ps state.PlanState) (bool, error) {
+func (p *Pipeline) checkPlanApproval(ctx context.Context, identifier string, ps state.PlanState) (bool, error) {
 	fctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 
 	ticketSrc := p.sourceByName(ps.Source)
-	ticket := source.Ticket{Source: ticketSrc.Name(), ID: ps.IssueID}
+	ticket := source.Ticket{Source: ticketSrc.Name(), ID: ps.IssueID, Identifier: identifier}
 	comments, err := ticketSrc.FetchComments(fctx, ticket)
 	if err != nil {
 		return false, err
@@ -292,28 +292,39 @@ func (p *Pipeline) processPlanOnly(ctx context.Context, issue source.Ticket) {
 	}
 	logger.Info("plan produced", "plan_length", len(plan))
 
-	planComment := fmt.Sprintf(
-		"%s\n\n%s\n\n---\n\nReply with **go**, **lgtm**, or **👍** to approve and start implementation.",
-		source.PlanConfirmCommentPrefix, plan)
-
-	if err := p.ticketComment(ctx, issue, planComment); err != nil {
-		logger.Warn("could not post plan comment", "err", err)
-	}
-
-	if p.store != nil {
-		if err := p.store.SavePlan(id, state.PlanState{
-			Source:    issue.Source,
-			IssueID:   issue.ID,
-			Plan:      plan,
-			PlannedAt: time.Now(),
-		}); err != nil {
-			logger.Warn("could not save plan state", "err", err)
-		}
+	if err := p.publishPlan(ctx, issue, plan); err != nil {
+		attempts := p.bumpFailed(id)
+		logger.Warn("could not post plan comment", "err", err, "attempt", attempts)
+		p.ticketBackToTrigger(ctx, issue, fmt.Sprintf(
+			"❌ **Noctra: Could not post the plan** (attempt %d/%d)\n\nThe agent produced a plan, but posting it as a comment failed.\n\nTicket moved back to **%s**.",
+			attempts, p.cfg.MaxRetries, p.cfg.TriggerState))
+		return
 	}
 
 	logger.Info("plan posted — awaiting approval", "id", id)
 	p.notifier.Send(ctx, fmt.Sprintf("📋 *%s* — %s\nPlan posted. Waiting for human approval.",
 		id, notify.EscapeMarkdown(issue.Title)))
+}
+
+func (p *Pipeline) publishPlan(ctx context.Context, issue source.Ticket, plan string) error {
+	planComment := fmt.Sprintf(
+		"%s\n\n%s\n\n---\n\nReply with **go**, **lgtm**, or **👍** to approve and start implementation.",
+		source.PlanConfirmCommentPrefix, plan)
+	if err := p.ticketComment(ctx, issue, planComment); err != nil {
+		return err
+	}
+	if p.store == nil {
+		return nil
+	}
+	if err := p.store.SavePlan(issue.Identifier, state.PlanState{
+		Source:    issue.Source,
+		IssueID:   issue.ID,
+		Plan:      plan,
+		PlannedAt: time.Now(),
+	}); err != nil {
+		slog.Warn("could not save plan state", "id", issue.Identifier, "err", err)
+	}
+	return nil
 }
 
 func (p *Pipeline) processWithPlan(ctx context.Context, issue source.Ticket, plan string) {

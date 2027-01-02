@@ -443,10 +443,10 @@ func (p *Pipeline) pollOnce(ctx context.Context, wg *sync.WaitGroup) {
 			slog.Info("skipping (already in progress)", "id", issue.Identifier)
 			continue
 		}
-		if p.failedAttempts[issue.Identifier] >= p.cfg.MaxRetries {
+		if attempts := p.failedAttempts[issue.Identifier]; attempts >= p.cfg.MaxRetries {
 			p.mu.Unlock()
 			slog.Info("skipping (max retries hit)", "id", issue.Identifier,
-				"attempts", p.failedAttempts[issue.Identifier])
+				"attempts", attempts)
 			continue
 		}
 		if _, skip := p.skipped[issue.Identifier]; skip {

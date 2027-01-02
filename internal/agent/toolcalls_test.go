@@ -3,10 +3,12 @@ package agent
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestToolCallLine_PicksTheMostTellingField(t *testing.T) {
@@ -185,5 +187,39 @@ func TestRunCLI_WithParserLogsToolLinesAndParsedResponse(t *testing.T) {
 	}
 	if got := ExtractSummary(log); got != "Done." {
 		t.Errorf("summary = %q", got)
+	}
+}
+
+func shortenOutputDrain(t *testing.T) {
+	t.Helper()
+	original := outputDrainDelay
+	outputDrainDelay = 100 * time.Millisecond
+	t.Cleanup(func() { outputDrainDelay = original })
+}
+
+func TestRunCLI_TimesOutWithLingeringChild(t *testing.T) {
+	shortenOutputDrain(t)
+	dir := t.TempDir()
+	opts := RunOptions{LogFile: filepath.Join(dir, "agent.log"), Workdir: dir, Timeout: 200 * time.Millisecond}
+	start := time.Now()
+	_, err := runCLI(context.Background(), "sh", []string{"-c", "sleep 8 & wait"}, nil, opts, &copilotParser{})
+	if !errors.Is(err, ErrTimedOut) {
+		t.Errorf("err = %v; want ErrTimedOut", err)
+	}
+	if elapsed := time.Since(start); elapsed > 5*time.Second {
+		t.Errorf("runCLI returned after %s", elapsed)
+	}
+}
+
+func TestRunCLI_SucceedsWithLingeringChild(t *testing.T) {
+	shortenOutputDrain(t)
+	dir := t.TempDir()
+	opts := RunOptions{LogFile: filepath.Join(dir, "agent.log"), Workdir: dir}
+	start := time.Now()
+	if _, err := runCLI(context.Background(), "sh", []string{"-c", "sleep 8 &"}, nil, opts, &copilotParser{}); err != nil {
+		t.Errorf("err = %v; want nil", err)
+	}
+	if elapsed := time.Since(start); elapsed > 5*time.Second {
+		t.Errorf("runCLI returned after %s", elapsed)
 	}
 }
